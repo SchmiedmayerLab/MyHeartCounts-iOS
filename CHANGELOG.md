@@ -42,6 +42,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - The app takes about 48 MB less space on iPhone and about 55 MB less on Apple Watch.
 - UK study: participants who withdrew and log back in to re-enroll now sign the consent again.
 - Health records now upload as one archive per batch, including the files the Health app stores with them.
+- Fixed an empty (black) screen on every launch after a logout that was cut short, for example by closing the app while it was logging out; the app now shows the onboarding again.
 
 
 ## 4.0.7 (2026-08-08)
