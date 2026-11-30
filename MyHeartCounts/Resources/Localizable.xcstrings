@@ -14609,6 +14609,22 @@
           }
         }
       }
+    },
+    "Signed Forms" : {
+      "localizations" : {
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed Forms"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formularios firmados"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
