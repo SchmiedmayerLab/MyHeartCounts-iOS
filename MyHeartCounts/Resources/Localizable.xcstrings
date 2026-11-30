@@ -14426,6 +14426,29 @@
         }
       }
     },
+    "COMPREHENSION_STEP_SUBTITLE_IMPERIAL" : {
+      "comment" : "Imperial study version of COMPREHENSION_STEP_SUBTITLE",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please answer a few review questions to ensure you understand the participant information sheet"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please answer a few review questions to ensure you understand the participant information sheet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por favor, responda unas preguntas para asegurarnos de que entiende la hoja de información para participantes."
+          }
+        }
+      }
+    },
     "FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS_IMPERIAL" : {
       "comment" : "Imperial study version of FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS",
       "localizations" : {

@@ -28,9 +28,12 @@ struct ConsentDisclaimers: View {
     
     @Environment(ManagedNavigationStack.Path.self)
     private var path
+    @Environment(ConsentManager.self)
+    private var consentManager
     
     let step: DisclaimerConfig
     let trailingSteps: [DisclaimerConfig]
+    let studyVariant: StudyVariant
     let consentDoc: ConsentDocument
     /// Work that the consent step performs after storing the signed consent, before the flow continues.
     let onSigned: (@MainActor () async throws -> Void)?
@@ -74,11 +77,13 @@ struct ConsentDisclaimers: View {
     init(
         step: DisclaimerConfig,
         trailing trailingSteps: some Collection<DisclaimerConfig>,
+        studyVariant: StudyVariant,
         consentDoc: ConsentDocument,
         onSigned: (@MainActor () async throws -> Void)?
     ) {
         self.step = step
         self.trailingSteps = Array(trailingSteps)
+        self.studyVariant = studyVariant
         self.consentDoc = consentDoc
         self.onSigned = onSigned
     }
@@ -86,15 +91,31 @@ struct ConsentDisclaimers: View {
     private func next() {
         if let next = trailingSteps.first {
             path.append {
-                Self(step: next, trailing: trailingSteps.dropFirst(), consentDoc: consentDoc, onSigned: onSigned)
+                Self(step: next, trailing: trailingSteps.dropFirst(), studyVariant: studyVariant, consentDoc: consentDoc, onSigned: onSigned)
             }
-        } else {
-            // we've gone through all disclaimers, the next step is the Consent Comprehension
+            return
+        }
+        // we've gone through all disclaimers; the participant reads the Participant Information Sheet (if the study has one),
+        // then answers the Consent Comprehension questions about it, and then signs the consent.
+        let showComprehension: @MainActor () -> Void = { [studyVariant, consentDoc, onSigned] in
             path.append {
-                ComprehensionScreening(consentDoc: consentDoc, onSigned: onSigned)
+                ComprehensionScreening(studyVariant: studyVariant, consentDoc: consentDoc, onSigned: onSigned)
                     .onboardingStep(.comprehension)
                     .injectingGrove()
             }
+        }
+        if let participantInformation = consentManager.loadParticipantInformation() {
+            path.append {
+                ParticipantInformationSheet(
+                    document: participantInformation,
+                    privacyNotice: consentManager.loadPrivacyNotice(),
+                    continueAction: showComprehension
+                )
+                    .onboardingStep(.participantInformation)
+                    .injectingGrove()
+            }
+        } else {
+            showComprehension()
         }
     }
 }
@@ -109,7 +130,7 @@ extension ConsentDisclaimers {
             .risksAndBenefits(variant),
             .importantInformation(variant)
         ]
-        self.init(step: steps[0], trailing: steps.dropFirst(), consentDoc: consentDoc, onSigned: onSigned)
+        self.init(step: steps[0], trailing: steps.dropFirst(), studyVariant: variant, consentDoc: consentDoc, onSigned: onSigned)
     }
 }
 
