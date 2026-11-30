@@ -457,23 +457,11 @@ extension AccountSheet {
 
 extension AccountSheet {
     private struct Footer: View {
-        @State private var kittenMode = KittenMode()
-
         var body: some View {
             Text(verbatim: "Made with ❤️ in Stanford🎸, Hamburg⚓️, and Munich🥨")
                 .frame(maxWidth: .infinity, minHeight: 47, maxHeight: 47, alignment: .center)
-                .onTapGesture {
-                    releaseCritter()
-                }
                 .listRowInsets(.zero)
                 .padding(.top)
-        }
-
-        private func releaseCritter() {
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            if let scene = scenes.first(where: { $0.activationState == .foregroundActive }) {
-                kittenMode.releaseCritter(in: scene)
-            }
         }
     }
 }
