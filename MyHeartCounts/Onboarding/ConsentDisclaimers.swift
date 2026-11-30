@@ -21,7 +21,8 @@ struct ConsentDisclaimers: View {
         let icon: SFSymbol
         let title: LocalizedStringResource
         let primaryText: LocalizedStringResource
-        let learnMoreText: LocalizedStringResource
+        /// The step's "Learn More" text, or `nil` if the step has none.
+        let learnMoreText: LocalizedStringResource?
         let stepId: OnboardingStep
     }
     
@@ -43,23 +44,31 @@ struct ConsentDisclaimers: View {
             actionButtons
         }
         .sheet(isPresented: $isShowingLearnMoreText) {
-            OnboardingLearnMore(title: step.title, learnMoreText: step.learnMoreText)
+            if let learnMoreText = step.learnMoreText {
+                OnboardingLearnMore(title: step.title, learnMoreText: learnMoreText)
+            }
         }
         .onboardingStep(step.stepId)
         .injectingGrove()
     }
     
-    private var actionButtons: some View {
-        PageActions(
-            primaryTitle: "Continue",
-            primaryAction: {
+    @ViewBuilder private var actionButtons: some View {
+        if step.learnMoreText != nil {
+            PageActions(
+                primaryTitle: "Continue",
+                primaryAction: {
+                    next()
+                },
+                secondaryTitle: "Learn More",
+                secondaryAction: {
+                    isShowingLearnMoreText = true
+                }
+            )
+        } else {
+            PageActions("Continue") {
                 next()
-            },
-            secondaryTitle: "Learn More",
-            secondaryAction: {
-                isShowingLearnMoreText = true
             }
-        )
+        }
     }
     
     init(
@@ -94,51 +103,100 @@ struct ConsentDisclaimers: View {
 extension ConsentDisclaimers {
     init(studyVariant variant: StudyVariant, consentDoc: ConsentDocument, onSigned: (@MainActor () async throws -> Void)?) {
         let steps: [DisclaimerConfig] = [
-            .init(
-                icon: .textPageBadgeMagnifyingglass,
-                title: "ONBOARDING_DISCLAIMER_1_TITLE",
-                primaryText: variant.localized(
-                    stanford: "ONBOARDING_DISCLAIMER_1_PRIMARY_TEXT",
-                    imperial: "ONBOARDING_DISCLAIMER_1_PRIMARY_TEXT_IMPERIAL"
-                ),
-                learnMoreText: variant.localized(
-                    stanford: "ONBOARDING_DISCLAIMER_1_LEARN_MORE_TEXT",
-                    imperial: "ONBOARDING_DISCLAIMER_1_LEARN_MORE_TEXT_IMPERIAL"
-                ),
-                stepId: .disclaimer1
-            ),
-            .init(
-                icon: .figureWalkMotion,
-                title: "ONBOARDING_DISCLAIMER_2_TITLE",
-                primaryText: "ONBOARDING_DISCLAIMER_2_PRIMARY_TEXT",
-                learnMoreText: "ONBOARDING_DISCLAIMER_2_LEARN_MORE_TEXT",
-                stepId: .disclaimer2
-            ),
-            .init(
-                icon: .lockSquareStack,
-                title: "ONBOARDING_DISCLAIMER_3_TITLE",
-                primaryText: variant.localized(
-                    stanford: "ONBOARDING_DISCLAIMER_3_PRIMARY_TEXT",
-                    imperial: "ONBOARDING_DISCLAIMER_3_PRIMARY_TEXT_IMPERIAL"
-                ),
-                learnMoreText: variant.localized(
-                    stanford: "ONBOARDING_DISCLAIMER_3_LEARN_MORE_TEXT",
-                    imperial: "ONBOARDING_DISCLAIMER_3_LEARN_MORE_TEXT_IMPERIAL"
-                ),
-                stepId: .disclaimer3
-            ),
-            .init(
-                icon: .documentOnClipboard,
-                title: "ONBOARDING_DISCLAIMER_4_TITLE",
-                primaryText: "ONBOARDING_DISCLAIMER_4_PRIMARY_TEXT",
-                learnMoreText: variant.localized(
-                    stanford: "ONBOARDING_DISCLAIMER_4_LEARN_MORE_TEXT",
-                    imperial: "ONBOARDING_DISCLAIMER_4_LEARN_MORE_TEXT_IMPERIAL"
-                ),
-                stepId: .disclaimer4
-            )
+            .studyOverview(variant),
+            .trialComponent(variant),
+            .dataCollection(variant),
+            .risksAndBenefits(variant),
+            .importantInformation(variant)
         ]
         self.init(step: steps[0], trailing: steps.dropFirst(), consentDoc: consentDoc, onSigned: onSigned)
+    }
+}
+
+
+extension ConsentDisclaimers.DisclaimerConfig {
+    fileprivate static func studyOverview(_ variant: StudyVariant) -> Self {
+        Self(
+            icon: .textPageBadgeMagnifyingglass,
+            title: "ONBOARDING_DISCLAIMER_1_TITLE",
+            primaryText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_1_PRIMARY_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_1_PRIMARY_TEXT_IMPERIAL"
+            ),
+            learnMoreText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_1_LEARN_MORE_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_1_LEARN_MORE_TEXT_IMPERIAL"
+            ),
+            stepId: .disclaimer1
+        )
+    }
+    
+    fileprivate static func trialComponent(_ variant: StudyVariant) -> Self {
+        Self(
+            icon: .figureWalkMotion,
+            title: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_2_TITLE",
+                imperial: "ONBOARDING_DISCLAIMER_2_TITLE_IMPERIAL"
+            ),
+            primaryText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_2_PRIMARY_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_2_PRIMARY_TEXT_IMPERIAL"
+            ),
+            learnMoreText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_2_LEARN_MORE_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_2_LEARN_MORE_TEXT_IMPERIAL"
+            ),
+            stepId: .disclaimer2
+        )
+    }
+    
+    fileprivate static func dataCollection(_ variant: StudyVariant) -> Self {
+        Self(
+            icon: .lockSquareStack,
+            title: "ONBOARDING_DISCLAIMER_3_TITLE",
+            primaryText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_3_PRIMARY_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_3_PRIMARY_TEXT_IMPERIAL"
+            ),
+            learnMoreText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_3_LEARN_MORE_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_3_LEARN_MORE_TEXT_IMPERIAL"
+            ),
+            stepId: .disclaimer3
+        )
+    }
+    
+    fileprivate static func risksAndBenefits(_ variant: StudyVariant) -> Self {
+        Self(
+            icon: .documentOnClipboard,
+            title: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_4_TITLE",
+                imperial: "ONBOARDING_DISCLAIMER_4_TITLE_IMPERIAL"
+            ),
+            primaryText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_4_PRIMARY_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_4_PRIMARY_TEXT_IMPERIAL"
+            ),
+            learnMoreText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_4_LEARN_MORE_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_4_LEARN_MORE_TEXT_IMPERIAL"
+            ),
+            stepId: .disclaimer4
+        )
+    }
+    
+    /// States that the app is no medical service, and where to get urgent medical help instead.
+    fileprivate static func importantInformation(_ variant: StudyVariant) -> Self {
+        Self(
+            icon: .crossCase,
+            title: "ONBOARDING_DISCLAIMER_5_TITLE",
+            primaryText: variant.localized(
+                stanford: "ONBOARDING_DISCLAIMER_5_PRIMARY_TEXT",
+                imperial: "ONBOARDING_DISCLAIMER_5_PRIMARY_TEXT_IMPERIAL"
+            ),
+            learnMoreText: nil,
+            stepId: .disclaimer5
+        )
     }
 }
 

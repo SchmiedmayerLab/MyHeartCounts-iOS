@@ -14147,19 +14147,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’re invited to join an Imperial College London research study that tracks physical activity through your smartphone to improve heart health knowledge. You’ll complete brief health surveys and perform simple fitness assessments like the 6-minute walk test using your phone."
+            "value" : "You’re invited to join an Imperial College London research study that collects health and physical activity information through your smartphone and connected wearable devices to improve our understanding of cardiovascular health. You’ll also have the option to complete brief health surveys and simple fitness assessments such as the 6-minute walk test."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’re invited to join an Imperial College London research study that tracks physical activity through your smartphone to improve heart health knowledge. You’ll complete brief health surveys and perform simple fitness assessments like the 6-minute walk test using your phone."
+            "value" : "You’re invited to join an Imperial College London research study that collects health and physical activity information through your smartphone and connected wearable devices to improve our understanding of cardiovascular health. You’ll also have the option to complete brief health surveys and simple fitness assessments such as the 6-minute walk test."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le invitamos a unirse a un estudio de investigación del Imperial College London que registra la actividad física a través de su teléfono inteligente para mejorar el conocimiento sobre la salud del corazón. Completará breves encuestas de salud y realizará evaluaciones de condición física sencillas, como la prueba de caminata de 6 minutos, usando su teléfono."
+            "value" : "Le invitamos a participar en un estudio de investigación del Imperial College London que recopila información sobre su salud y actividad física a través de su smartphone y de los dispositivos wearables conectados, con el fin de mejorar nuestra comprensión de la salud cardiovascular. También tendrá la opción de completar breves encuestas de salud y sencillas evaluaciones de aptitud física, como la prueba de caminata de 6 minutos."
           }
         }
       }
@@ -14170,19 +14170,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This research study is conducted by researchers at Imperial College London to understand how physical activity relates to cardiovascular health. The app will guide you through various assessments including the 6-minute walk test. Your participation is flexible meaning you can engage with the study as much or as little as you choose. The smartphone-based approach allows us to collect data in your natural environment rather than requiring visits to a clinical facility."
+            "value" : "This research study is conducted by researchers at Imperial College London to understand how physical activity, fitness, lifestyle behaviors and other health information relate to cardiovascular health. Information collected through the My Heart Counts app may also be linked with information from your NHS healthcare records to support this research. The app will offer a range of optional questionnaires and health-related tasks, including the 6-minute walk test.\n\nYour participation is flexible, meaning you can use the app as much or as little as you like and choose which optional activities you wish to complete.\n\nThis study has been reviewed by the XXX Research Ethics Committee to help ensure that the rights, safety and wellbeing of participants are protected."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This research study is conducted by researchers at Imperial College London to understand how physical activity relates to cardiovascular health. The app will guide you through various assessments including the 6-minute walk test. Your participation is flexible meaning you can engage with the study as much or as little as you choose. The smartphone-based approach allows us to collect data in your natural environment rather than requiring visits to a clinical facility."
+            "value" : "This research study is conducted by researchers at Imperial College London to understand how physical activity, fitness, lifestyle behaviours and other health information relate to cardiovascular health. Information collected through the My Heart Counts app may also be linked with information from your NHS healthcare records to support this research. The app will offer a range of optional questionnaires and health-related tasks, including the 6-minute walk test.\n\nYour participation is flexible, meaning you can use the app as much or as little as you like and choose which optional activities you wish to complete.\n\nThis study has been reviewed by the XXX Research Ethics Committee to help ensure that the rights, safety and wellbeing of participants are protected."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este estudio de investigación es llevado a cabo por investigadores del Imperial College London para entender cómo la actividad física se relaciona con la salud cardiovascular. La aplicación lo guiará a través de varias evaluaciones, incluida la prueba de caminata de 6 minutos. Su participación es flexible, lo que significa que puede participar en el estudio tanto como desee. El enfoque basado en teléfonos inteligentes nos permite recopilar datos en su entorno natural en lugar de requerir visitas a una instalación clínica."
+            "value" : "Este estudio de investigación lo llevan a cabo investigadores del Imperial College London para comprender cómo la actividad física, la aptitud física, los hábitos de vida y otra información de salud se relacionan con la salud cardiovascular. La información recopilada a través de la aplicación My Heart Counts también puede vincularse con información de su historial clínico del NHS para apoyar esta investigación. La aplicación ofrecerá diversos cuestionarios opcionales y tareas relacionadas con la salud, incluida la prueba de caminata de 6 minutos.\n\nSu participación es flexible: puede usar la aplicación tanto o tan poco como quiera y elegir qué actividades opcionales desea completar.\n\nEste estudio ha sido revisado por el Comité de Ética de la Investigación XXX para ayudar a garantizar la protección de los derechos, la seguridad y el bienestar de los participantes."
           }
         }
       }
@@ -14193,19 +14193,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We will collect data from the Health app on your iPhone which will be protected through encryption. Your personal information is stored separately from health data, and you control what sensor and health data you share with us.\n\nBy agreeing to this consent, your data will be combined with data from other participants for analysis by Imperial College London researchers and its research partners."
+            "value" : "With your permission, we will collect health and activity information routinely recorded by your phone and connected wearable devices. This may include information already recorded before you joined the study, going back up to 10 years where available, as well as new information recorded while you take part. You control which types of health and sensor data you share with us and can change your sharing preferences at any time.\n\nYour research data will be protected and, wherever possible, information that directly identifies you will be stored separately from your research data.\n\nBy agreeing to this consent, your data will be combined with data from other participants for analysis by Imperial College London researchers and its research partners.\n\nYou can withdraw from the study at any time and there might be instances where you can request to have your data deleted."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We will collect data from the Health app on your iPhone which will be protected through encryption. Your personal information is stored separately from health data, and you control what sensor and health data you share with us.\n\nBy agreeing to this consent, your data will be combined with data from other participants for analysis by Imperial College London researchers and its research partners."
+            "value" : "With your permission, we will collect health and activity information routinely recorded by your phone and connected wearable devices. This may include information already recorded before you joined the study, going back up to 10 years where available, as well as new information recorded while you take part. You control which types of health and sensor data you share with us and can change your sharing preferences at any time.\n\nYour research data will be protected and, wherever possible, information that directly identifies you will be stored separately from your research data.\n\nBy agreeing to this consent, your data will be combined with data from other participants for analysis by Imperial College London researchers and its research partners.\n\nYou can withdraw from the study at any time and there might be instances where you can request to have your data deleted."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recopilaremos datos de la Health app en su iPhone, los cuales estarán protegidos mediante cifrado. Su información personal se almacena por separado de los datos de salud, y usted controla qué datos de sensores y salud comparte con nosotros.\n\nAl aceptar este consentimiento, sus datos se combinarán con datos de otros participantes para ser analizados por los investigadores del Imperial College London y sus socios de investigación."
+            "value" : "Con su permiso, recopilaremos la información de salud y actividad que su teléfono y los dispositivos wearables conectados registran habitualmente. Esto puede incluir información registrada antes de que se uniera al estudio, de hasta 10 años atrás cuando esté disponible, así como información nueva registrada mientras participa. Usted decide qué tipos de datos de salud y de sensores comparte con nosotros y puede cambiar sus preferencias en cualquier momento.\n\nSus datos de investigación estarán protegidos y, siempre que sea posible, la información que le identifica directamente se almacenará por separado de sus datos de investigación.\n\nAl aceptar este consentimiento, sus datos se combinarán con datos de otros participantes para ser analizados por los investigadores del Imperial College London y sus socios de investigación.\n\nPuede retirarse del estudio en cualquier momento y, en algunos casos, podrá solicitar que se eliminen sus datos."
           }
         }
       }
@@ -14216,19 +14216,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The study collects data through your phone's sensors, including accelerometer data for movement and heart rate if available through connected devices. All data transmission uses encryption technology to protect your information. We separate your identifying information from your health data in our secure databases. You'll have options within the app to control what information is shared. We follow strict protocols approved by a UK Research Ethics Committee to maintain your privacy."
+            "value" : "Depending on your device and the permissions you choose, the study may collect information such as physical activity, exercise, sleep, heart rate and other health information recorded by your phone or connected wearable devices.\n\nWe would like to access up to 10 years of historical health and activity information, where this is available on your device or associated health platform. We will also collect new information generated while you are taking part in the study. The amount of historical information available will depend on how long you have used your device, wearable or health platform and what information has previously been recorded.\n\nWe will also collect information about your device and how you use the My Heart Counts app, such as device type, operating system, app version, when the app is used, interactions with app features and technical information relating to errors or crashes.\n\nInformation collected through the app may also be linked with relevant NHS healthcare records and other approved health and research datasets using your NHS or CHI number. Researchers will normally work with pseudonymized or de-identified research data rather than information that directly identifies you.\n\nAll data transmission uses encryption technology to protect your information. We separate your identifying information from your health data in our secure databases.\n\nYou can withdraw from the study at any time. If you withdraw, no further study data will be collected from you. You may also request deletion of your study data where possible. However, some information may not be removable if it has already been included in research analyses, transferred and linked with healthcare records, or needs to be retained for legal, audit or research-governance purposes."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The study collects data through your phone's sensors, including accelerometer data for movement and heart rate if available through connected devices. All data transmission uses encryption technology to protect your information. We separate your identifying information from your health data in our secure databases. You'll have options within the app to control what information is shared. We follow strict protocols approved by a UK Research Ethics Committee to maintain your privacy."
+            "value" : "Depending on your device and the permissions you choose, the study may collect information such as physical activity, exercise, sleep, heart rate and other health information recorded by your phone or connected wearable devices.\n\nWe would like to access up to 10 years of historical health and activity information, where this is available on your device or associated health platform. We will also collect new information generated while you are taking part in the study. The amount of historical information available will depend on how long you have used your device, wearable or health platform and what information has previously been recorded.\n\nWe will also collect information about your device and how you use the My Heart Counts app, such as device type, operating system, app version, when the app is used, interactions with app features and technical information relating to errors or crashes.\n\nInformation collected through the app may also be linked with relevant NHS healthcare records and other approved health and research datasets using your NHS or CHI number. Researchers will normally work with pseudonymised or de-identified research data rather than information that directly identifies you.\n\nAll data transmission uses encryption technology to protect your information. We separate your identifying information from your health data in our secure databases.\n\nYou can withdraw from the study at any time. If you withdraw, no further study data will be collected from you. You may also request deletion of your study data where possible. However, some information may not be removable if it has already been included in research analyses, transferred and linked with healthcare records, or needs to be retained for legal, audit or research-governance purposes."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El estudio recopila datos a través de los sensores de su teléfono, incluidos datos del acelerómetro para medir el movimiento y la frecuencia cardíaca, cuando esta se encuentre disponible mediante dispositivos conectados. Toda la transmisión de datos utiliza tecnología de cifrado para proteger su información. Su información identificable se mantiene separada de sus datos de salud en nuestras bases de datos seguras. La aplicación le ofrecerá opciones para controlar qué información se comparte. Seguimos protocolos estrictos aprobados por un Comité de Ética de la Investigación del Reino Unido para proteger su privacidad."
+            "value" : "Según su dispositivo y los permisos que elija, el estudio puede recopilar información como actividad física, ejercicio, sueño, frecuencia cardíaca y otra información de salud registrada por su teléfono o sus dispositivos wearables conectados.\n\nNos gustaría acceder a hasta 10 años de información histórica de salud y actividad, cuando esté disponible en su dispositivo o en la plataforma de salud asociada. También recopilaremos la información nueva que se genere mientras participa en el estudio. La cantidad de información histórica disponible dependerá de cuánto tiempo haya usado su dispositivo, wearable o plataforma de salud y de qué información se haya registrado anteriormente.\n\nTambién recopilaremos información sobre su dispositivo y sobre cómo usa la aplicación My Heart Counts, como el tipo de dispositivo, el sistema operativo, la versión de la aplicación, cuándo se usa la aplicación, las interacciones con sus funciones e información técnica relacionada con errores o cierres inesperados.\n\nLa información recopilada a través de la aplicación también puede vincularse con los registros clínicos pertinentes del NHS y con otros conjuntos de datos de salud e investigación autorizados, mediante su número NHS o CHI. Normalmente, los investigadores trabajarán con datos de investigación seudonimizados o desidentificados, en lugar de con información que le identifique directamente.\n\nToda la transmisión de datos usa tecnología de cifrado para proteger su información. Separamos su información identificativa de sus datos de salud en nuestras bases de datos seguras.\n\nPuede retirarse del estudio en cualquier momento. Si se retira, no se recopilarán más datos del estudio. También puede solicitar que se eliminen sus datos del estudio cuando sea posible. Sin embargo, es posible que parte de la información no pueda eliminarse si ya se ha incluido en análisis de investigación, se ha transferido y vinculado con registros clínicos, o debe conservarse por motivos legales, de auditoría o de gobernanza de la investigación."
           }
         }
       }
@@ -14239,19 +14239,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Physical risks are minimal but could include temporary muscle soreness or strain from fitness activities. There's also a small risk related to data privacy despite our security measures. Benefits include access to your own activity data and the knowledge that you're contributing to research that may help improve heart health recommendations. Your participation is entirely voluntary, and you can stop participating at any time without penalty by contacting the research team. This research has been reviewed by a UK Research Ethics Committee to ensure participant protection."
+            "value" : "Some optional physical activity tests, such as the 6-minute walk test and 12-minute run test, involve physical activity. You should only undertake activities that you feel able and comfortable to perform and should stop if you experience concerns or discomfort.\n\nThere is also a risk that the confidentiality or privacy of your information could be compromised, although security measures are used to protect your information. Study data are encrypted during transfer and storage, and access is restricted to authorized individuals.\n\nWe cannot guarantee that you will receive any direct benefit from taking part, but your participation will contribute to research aimed at improving our understanding of cardiovascular health."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Physical risks are minimal but could include temporary muscle soreness or strain from fitness activities. There's also a small risk related to data privacy despite our security measures. Benefits include access to your own activity data and the knowledge that you're contributing to research that may help improve heart health recommendations. Your participation is entirely voluntary, and you can stop participating at any time without penalty by contacting the research team. This research has been reviewed by a UK Research Ethics Committee to ensure participant protection."
+            "value" : "Some optional physical activity tests, such as the 6-minute walk test and 12-minute run test, involve physical activity. You should only undertake activities that you feel able and comfortable to perform and should stop if you experience concerns or discomfort.\n\nThere is also a risk that the confidentiality or privacy of your information could be compromised, although security measures are used to protect your information. Study data are encrypted during transfer and storage, and access is restricted to authorised individuals.\n\nWe cannot guarantee that you will receive any direct benefit from taking part, but your participation will contribute to research aimed at improving our understanding of cardiovascular health."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los riesgos físicos son mínimos, pero podrían incluir dolor o tensión muscular temporal debido a actividades físicas. También hay un pequeño riesgo relacionado con la privacidad de los datos a pesar de nuestras medidas de seguridad. Los beneficios incluyen el acceso a sus propios datos de actividad y el conocimiento de que está contribuyendo a una investigación que puede ayudar a mejorar las recomendaciones de salud del corazón. Su participación es completamente voluntaria, y puede dejar de participar en cualquier momento sin penalización contactando al equipo de investigación. Esta investigación ha sido revisada por un Comité de Ética de la Investigación del Reino Unido para garantizar la protección de los participantes."
+            "value" : "Algunas pruebas opcionales, como la prueba de caminata de 6 minutos y la prueba de carrera de 12 minutos, implican actividad física. Solo debe realizar las actividades que se sienta capaz de hacer con comodidad, y debe detenerse si tiene alguna duda o molestia.\n\nTambién existe el riesgo de que la confidencialidad o la privacidad de su información se vean comprometidas, aunque se aplican medidas de seguridad para protegerla. Los datos del estudio se cifran durante su transferencia y almacenamiento, y el acceso está restringido a personas autorizadas.\n\nNo podemos garantizar que obtenga un beneficio directo por participar, pero su participación contribuirá a la investigación destinada a mejorar nuestra comprensión de la salud cardiovascular."
           }
         }
       }
@@ -14284,6 +14284,305 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Negro, africano, caribeño o británico negro"
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_2_TITLE_IMPERIAL" : {
+      "comment" : "Imperial study version of ONBOARDING_DISCLAIMER_2_TITLE",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eCoach Component"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eCoach Component"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Componente eCoach"
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_2_PRIMARY_TEXT_IMPERIAL" : {
+      "comment" : "Imperial study version of ONBOARDING_DISCLAIMER_2_PRIMARY_TEXT",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have the option to take part in the eCoach component. If you choose to join, you’ll receive personalized daily messages designed to encourage physical activity. You can stop receiving these messages at any time without leaving the main My Heart Counts study."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have the option to take part in the eCoach component. If you choose to join, you’ll receive personalised daily messages designed to encourage physical activity. You can stop receiving these messages at any time without leaving the main My Heart Counts study."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene la opción de participar en el componente eCoach. Si decide unirse, recibirá mensajes diarios personalizados diseñados para fomentar la actividad física. Puede dejar de recibir estos mensajes en cualquier momento sin abandonar el estudio principal de My Heart Counts."
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_2_LEARN_MORE_TEXT_IMPERIAL" : {
+      "comment" : "Imperial study version of ONBOARDING_DISCLAIMER_2_LEARN_MORE_TEXT",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The optional eCoach provides personalized physical activity messages based on information such as your demographics and activity preferences. If you choose to take part, after your first week of participation, you will receive a daily message for between 2 and 16 weeks, or until you choose to stop.\n\nWe will use information about your physical activity and engagement to explore whether personalized coaching can support engagement with physical activity. The eCoach does not provide medical advice, diagnosis or treatment recommendations.\n\nYou can choose not to participate in this component and still be part of the main My Heart Counts study."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The optional eCoach provides personalised physical activity messages based on information such as your demographics and activity preferences. If you choose to take part, after your first week of participation, you will receive a daily message for between 2 and 16 weeks, or until you choose to stop.\n\nWe will use information about your physical activity and engagement to explore whether personalised coaching can support engagement with physical activity. The eCoach does not provide medical advice, diagnosis or treatment recommendations.\n\nYou can choose not to participate in this component and still be part of the main My Heart Counts study."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El eCoach opcional ofrece mensajes personalizados sobre actividad física basados en información como sus datos demográficos y sus preferencias de actividad. Si decide participar, después de su primera semana de participación recibirá un mensaje diario durante un periodo de entre 2 y 16 semanas, o hasta que decida dejar de recibirlos.\n\nUsaremos la información sobre su actividad física y su participación para explorar si el acompañamiento personalizado puede favorecer la práctica de actividad física. El eCoach no ofrece consejo médico, diagnósticos ni recomendaciones de tratamiento.\n\nPuede elegir no participar en este componente y seguir formando parte del estudio principal de My Heart Counts."
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_4_TITLE_IMPERIAL" : {
+      "comment" : "Imperial study version of ONBOARDING_DISCLAIMER_4_TITLE",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risks and Benefits"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risks and Benefits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riesgos y beneficios"
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_4_PRIMARY_TEXT_IMPERIAL" : {
+      "comment" : "Imperial study version of ONBOARDING_DISCLAIMER_4_PRIMARY_TEXT",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Participation is completely voluntary and the risks of taking part are expected to be low. Optional physical activity tests may involve risks such as tiredness, muscle strain or other exercise-related effects. As with any research involving personal and health information, there is also a small risk to your privacy.\n\nBenefits include gaining insights into your health and physical activity and contributing to cardiovascular research."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Participation is completely voluntary and the risks of taking part are expected to be low. Optional physical activity tests may involve risks such as tiredness, muscle strain or other exercise-related effects. As with any research involving personal and health information, there is also a small risk to your privacy.\n\nBenefits include gaining insights into your health and physical activity and contributing to cardiovascular research."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La participación es completamente voluntaria y se espera que los riesgos de participar sean bajos. Las pruebas opcionales de actividad física pueden conllevar riesgos como cansancio, distensiones musculares u otros efectos relacionados con el ejercicio. Como en cualquier investigación que use información personal y de salud, también existe un pequeño riesgo para su privacidad.\n\nEntre los beneficios se incluyen conocer mejor su salud y su actividad física y contribuir a la investigación cardiovascular."
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_5_PRIMARY_TEXT_IMPERIAL" : {
+      "comment" : "Imperial study version of ONBOARDING_DISCLAIMER_5_PRIMARY_TEXT",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The My Heart Counts app is for research and health-promotion purposes. Your data are not routinely monitored in real time by the study team. The app does not provide diagnosis, risk prediction, disease monitoring, treatment recommendations or medical advice and should not be used as a replacement for your usual healthcare.\n\nIf you have concerns about your health, you should continue to seek advice through your usual healthcare services. **If you need urgent medical help, call 999 or go to your nearest Emergency Department.**"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The My Heart Counts app is for research and health-promotion purposes. Your data are not routinely monitored in real time by the study team. The app does not provide diagnosis, risk prediction, disease monitoring, treatment recommendations or medical advice and should not be used as a replacement for your usual healthcare.\n\nIf you have concerns about your health, you should continue to seek advice through your usual healthcare services. **If you need urgent medical help, call 999 or go to your nearest Emergency Department.**"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La aplicación My Heart Counts tiene fines de investigación y de promoción de la salud. El equipo del estudio no supervisa sus datos de forma rutinaria ni en tiempo real. La aplicación no ofrece diagnósticos, predicciones de riesgo, seguimiento de enfermedades, recomendaciones de tratamiento ni consejo médico, y no debe usarse como sustituto de su atención médica habitual.\n\nSi le preocupa su salud, siga consultando a sus servicios de salud habituales. **Si necesita ayuda médica urgente, llame al 999 o acuda al servicio de urgencias más cercano.**"
+          }
+        }
+      }
+    },
+    "FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS_IMPERIAL" : {
+      "comment" : "Imperial study version of FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Throughout your participation in the study, you’ll be guided through several short activities, including:\n- Completing surveys about your health, lifestyle, and wellbeing.\n- Sharing health and physical activity data from your phone and any connected wearable devices you have authorized.\n- Completing optional fitness assessments, such as the 6-minute walk test, if you feel able and comfortable to do so."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Throughout your participation in the study, you’ll be guided through several short activities, including:\n- Completing surveys about your health, lifestyle, and wellbeing.\n- Sharing health and physical activity data from your phone and any connected wearable devices you have authorised.\n- Completing optional fitness assessments, such as the 6-minute walk test, if you feel able and comfortable to do so."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lo largo de su participación en el estudio, se le guiará a través de varias actividades breves, entre ellas:\n- Completar encuestas sobre su salud, estilo de vida y bienestar.\n- Compartir datos de salud y actividad física de su teléfono y de los dispositivos wearables conectados que haya autorizado.\n- Realizar evaluaciones opcionales de aptitud física, como la prueba de caminata de 6 minutos, si se siente capaz y cómodo para hacerlo."
+          }
+        }
+      }
+    },
+    "FINAL_ENROLLMENT_STEP_MESSAGE_EVERY_DAY_IMPERIAL" : {
+      "comment" : "Imperial study version of FINAL_ENROLLMENT_STEP_MESSAGE_EVERY_DAY",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each day, you’ll see a personalized list of tasks in your dashboard. These typically take a few minutes to complete."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each day, you’ll see a personalised list of tasks in your dashboard. These typically take a few minutes to complete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada día verá una lista personalizada de tareas en su panel. Por lo general, toman solo unos minutos en completarse."
+          }
+        }
+      }
+    },
+    "FINAL_ENROLLMENT_STEP_MESSAGE_DATA_COLLECTION_IMPERIAL" : {
+      "comment" : "Imperial study version of FINAL_ENROLLMENT_STEP_MESSAGE_DATA_COLLECTION",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app will begin collecting the health and activity data that you have chosen to share from your phone and any connected wearable devices. This may include historical data already stored on your device or health platform, as well as new data recorded while you take part."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app will begin collecting the health and activity data that you have chosen to share from your phone and any connected wearable devices. This may include historical data already stored on your device or health platform, as well as new data recorded while you take part."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La aplicación empezará a recopilar los datos de salud y actividad que haya decidido compartir desde su teléfono y sus dispositivos wearables conectados. Esto puede incluir datos históricos ya almacenados en su dispositivo o plataforma de salud, así como datos nuevos registrados mientras participa."
+          }
+        }
+      }
+    },
+    "FINAL_ENROLLMENT_STEP_MESSAGE_BASELINE_IMPERIAL" : {
+      "comment" : "Imperial study version of FINAL_ENROLLMENT_STEP_MESSAGE_BASELINE",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After your first week of participation, if you have chosen to take part in the eCoach, you’ll receive personalized physical activity messages through the app. You can stop receiving these messages at any time without leaving the main study."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After your first week of participation, if you have chosen to take part in the eCoach, you’ll receive personalised physical activity messages through the app. You can stop receiving these messages at any time without leaving the main study."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de su primera semana de participación, si ha decidido participar en el eCoach, recibirá mensajes personalizados sobre actividad física a través de la aplicación. Puede dejar de recibir estos mensajes en cualquier momento sin abandonar el estudio principal."
+          }
+        }
+      }
+    },
+    "HEALTHKIT_PERMISSIONS_DESCRIPTION_IMPERIAL" : {
+      "comment" : "Imperial study version of HEALTHKIT_PERMISSIONS_DESCRIPTION",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Heart Counts needs read-access to automatically collect data such as heart rate, step counts, active calories, sleep durations, etc. Further, granting write-access will give the best user experience with the application for dashboard features. To enhance research and optimize user experience, select **“Turn On All”**.\n\nWe are committed to protecting your privacy. You choose which categories of health and activity information the My Heart Counts app can access, and you can change these permissions at any time.\n\nYour study data will be stored securely and researchers will normally use pseudonymized or anonymized data rather than information that directly identifies you. Pseudonymized or anonymized information may also be shared with approved research collaborators and other organizations for approved research purposes, subject to appropriate governance and data protection requirements. Additionally, we require all external researchers to prove their qualifications and obtain approval before accessing any shared data for their studies.\n\nYou can revoke this access at any time."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Heart Counts needs read-access to automatically collect data such as heart rate, step counts, active calories, sleep durations, etc. Further, granting write-access will give the best user experience with the application for dashboard features. To enhance research and optimise user experience, select **“Turn On All”**.\n\nWe are committed to protecting your privacy. You choose which categories of health and activity information the My Heart Counts app can access, and you can change these permissions at any time.\n\nYour study data will be stored securely and researchers will normally use pseudonymised or anonymised data rather than information that directly identifies you. Pseudonymised or anonymised information may also be shared with approved research collaborators and other organisations for approved research purposes, subject to appropriate governance and data protection requirements. Additionally, we require all external researchers to prove their qualifications and obtain approval before accessing any shared data for their studies.\n\nYou can revoke this access at any time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Heart Counts necesita acceso de lectura para recopilar automáticamente datos como frecuencia cardíaca, conteos de pasos, calorías activas, duraciones de sueño, etc. Además, otorgar acceso de escritura brindará la mejor experiencia de uso de la aplicación para las funciones del panel. Para potenciar la investigación y optimizar la experiencia del usuario, seleccione **“Activar todo”**.\n\nNos comprometemos a proteger su privacidad. Usted elige a qué categorías de información de salud y actividad puede acceder la aplicación My Heart Counts, y puede cambiar estos permisos en cualquier momento.\n\nSus datos del estudio se almacenarán de forma segura y, normalmente, los investigadores usarán datos seudonimizados o anonimizados en lugar de información que le identifique directamente. La información seudonimizada o anonimizada también puede compartirse con colaboradores de investigación autorizados y con otras organizaciones con fines de investigación aprobados, de acuerdo con los requisitos de gobernanza y protección de datos correspondientes. Además, exigimos a todos los investigadores externos que acrediten su cualificación y obtengan una aprobación antes de acceder a cualquier dato compartido para sus estudios.\n\nPuede revocar este acceso en cualquier momento."
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_5_TITLE" : {
+      "comment" : "Title of the onboarding screen stating that the app does not provide medical care",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Important Information About the App"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Important Information About the App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Información importante sobre la aplicación"
+          }
+        }
+      }
+    },
+    "ONBOARDING_DISCLAIMER_5_PRIMARY_TEXT" : {
+      "comment" : "Text of the onboarding screen stating that the app does not provide medical care",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The My Heart Counts app is for research and health-promotion purposes. Your data are not routinely monitored in real time by the study team. The app does not provide diagnosis, risk prediction, disease monitoring, treatment recommendations or medical advice and should not be used as a replacement for your usual healthcare.\n\nIf you have concerns about your health, you should continue to seek advice through your usual healthcare services. **If you need urgent medical help, call 911 or go to your nearest Emergency Department.**"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The My Heart Counts app is for research and health-promotion purposes. Your data are not routinely monitored in real time by the study team. The app does not provide diagnosis, risk prediction, disease monitoring, treatment recommendations or medical advice and should not be used as a replacement for your usual healthcare.\n\nIf you have concerns about your health, you should continue to seek advice through your usual healthcare services. **If you need urgent medical help, call 911 or go to your nearest Emergency Department.**"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La aplicación My Heart Counts tiene fines de investigación y de promoción de la salud. El equipo del estudio no supervisa sus datos de forma rutinaria ni en tiempo real. La aplicación no ofrece diagnósticos, predicciones de riesgo, seguimiento de enfermedades, recomendaciones de tratamiento ni consejo médico, y no debe usarse como sustituto de su atención médica habitual.\n\nSi le preocupa su salud, siga consultando a sus servicios de salud habituales. **Si necesita ayuda médica urgente, llame al 911 o acuda al servicio de urgencias más cercano.**"
           }
         }
       }

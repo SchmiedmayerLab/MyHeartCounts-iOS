@@ -16,6 +16,7 @@ import GroveNotifications
 import GroveOnboarding
 import GroveStudy
 import GroveViews
+import MHCStudyDefinition
 import SFSafeSymbols
 import SwiftUI
 
@@ -35,6 +36,38 @@ struct FinalEnrollmentStep: View {
         onboardingData.trialOptInState == .optedIn
     }
     
+    private var studyVariant: StudyVariant {
+        DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
+    }
+    
+    private var activitiesText: LocalizedStringResource {
+        studyVariant.localized(
+            stanford: "FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS",
+            imperial: "FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS_IMPERIAL"
+        )
+    }
+    
+    private var everyDayText: LocalizedStringResource {
+        studyVariant.localized(
+            stanford: "FINAL_ENROLLMENT_STEP_MESSAGE_EVERY_DAY",
+            imperial: "FINAL_ENROLLMENT_STEP_MESSAGE_EVERY_DAY_IMPERIAL"
+        )
+    }
+    
+    private var dataCollectionText: LocalizedStringResource {
+        studyVariant.localized(
+            stanford: "FINAL_ENROLLMENT_STEP_MESSAGE_DATA_COLLECTION",
+            imperial: "FINAL_ENROLLMENT_STEP_MESSAGE_DATA_COLLECTION_IMPERIAL"
+        )
+    }
+    
+    private var trialText: LocalizedStringResource {
+        studyVariant.localized(
+            stanford: "FINAL_ENROLLMENT_STEP_MESSAGE_BASELINE",
+            imperial: "FINAL_ENROLLMENT_STEP_MESSAGE_BASELINE_IMPERIAL"
+        )
+    }
+    
     var body: some View {
         OnboardingPage(title: "Welcome to My Heart Counts", description: "What happens next:") {
             content
@@ -48,28 +81,17 @@ struct FinalEnrollmentStep: View {
     
     @ViewBuilder private var content: some View {
         Grid(horizontalSpacing: 16, verticalSpacing: 16) {
-            let calendarSymbol = if #available(iOS 26, *) {
+            // the Imperial text covers the whole participation rather than the first 7 days
+            let calendarSymbol = if #available(iOS 26, *), studyVariant == .stanford {
                 SFSymbol._7Calendar
             } else {
                 SFSymbol.calendar
             }
-            OnboardingIconGridRow(
-                icon: calendarSymbol,
-                text: "FINAL_ENROLLMENT_STEP_MESSAGE_SEVEN_DAYS"
-            )
-            OnboardingIconGridRow(
-                icon: .deskclock,
-                text: "FINAL_ENROLLMENT_STEP_MESSAGE_EVERY_DAY"
-            )
-            OnboardingIconGridRow(
-                icon: .chartLineTextClipboard,
-                text: "FINAL_ENROLLMENT_STEP_MESSAGE_DATA_COLLECTION"
-            )
+            OnboardingIconGridRow(icon: calendarSymbol, text: activitiesText)
+            OnboardingIconGridRow(icon: .deskclock, text: everyDayText)
+            OnboardingIconGridRow(icon: .chartLineTextClipboard, text: dataCollectionText)
             if showTrialSection {
-                OnboardingIconGridRow(
-                    icon: .calendarBadgeClock,
-                    text: "FINAL_ENROLLMENT_STEP_MESSAGE_BASELINE"
-                )
+                OnboardingIconGridRow(icon: .calendarBadgeClock, text: trialText)
             }
             OnboardingIconGridRow(
                 icon: .arrowUpHeart,
