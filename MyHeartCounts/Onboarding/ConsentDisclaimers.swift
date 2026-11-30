@@ -92,6 +92,7 @@ struct ConsentDisclaimers: View {
         if let next = trailingSteps.first {
             path.append {
                 Self(step: next, trailing: trailingSteps.dropFirst(), studyVariant: studyVariant, consentDoc: consentDoc, onSigned: onSigned)
+                    .injectingGrove()
             }
             return
         }
