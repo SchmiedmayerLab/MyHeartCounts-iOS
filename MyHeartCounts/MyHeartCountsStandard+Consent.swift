@@ -56,7 +56,7 @@ extension MyHeartCountsStandard {
         _ = try await storageRef.putDataAsync(pdfData, metadata: metadata)
     }
     
-    /// Whether the participant's most recently signed consent agreed to take part in the trial (the UK study's eCoach).
+    /// Whether the participant's most recently signed consent agreed to take part in the trial (the UK study calls it the eCoach).
     ///
     /// Reads the responses stored with the signed consent PDFs. Withdrawal forms are stored next to the consents,
     /// so the newest document that answers the trial question counts.
