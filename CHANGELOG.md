@@ -46,6 +46,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - UK study: the onboarding screens, the HealthKit "Learn More" text and the final welcome screen use Imperial's updated wording.
 - UK study: participants read the Participant Information Sheet before the consent review questions, which now ask about the Participant Information Sheet.
 - UK study: Review Consent Forms also shows the current Participant Information Sheet.
+- UK study: participants who agreed to the eCoach can turn its messages (notifications and the message on the home tab) off and on again in the account sheet, without leaving the study.
 
 
 ## 4.0.7 (2026-08-08)

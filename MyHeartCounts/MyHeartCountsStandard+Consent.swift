@@ -55,6 +55,34 @@ extension MyHeartCountsStandard {
         }
         _ = try await storageRef.putDataAsync(pdfData, metadata: metadata)
     }
+    
+    /// Whether the participant's most recently signed consent agreed to take part in the trial (the UK study's eCoach).
+    ///
+    /// Reads the responses stored with the signed consent PDFs. Withdrawal forms are stored next to the consents,
+    /// so the newest document that answers the trial question counts.
+    /// - returns: `nil` if no signed document answers the question, or if the documents can't be read.
+    func latestConsentAgreesToTrial() async -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        guard let accountId = await account?.details?.accountId else {
+            return nil
+        }
+        let folder = Storage.storage().reference(withPath: "users/\(accountId)/consent/")
+        do {
+            // the filenames are unix timestamps, so this sorts the newest document first
+            let files = try await folder.listAll().items.sorted(using: KeyPathComparator(\.name, order: .reverse))
+            for file in files {
+                guard let responses = try await file.getMetadata().customMetadata?["responses"] else {
+                    continue
+                }
+                if let option = try JSONDecoder().decode(ConsentDocument.UserResponses.self, from: responses).selectedOption(for: .trialOptIn) {
+                    return option == .trialYes
+                }
+            }
+            return nil
+        } catch {
+            logger.error("Unable to read the participant's consent responses: \(error)")
+            return nil
+        }
+    }
 }
 
 
