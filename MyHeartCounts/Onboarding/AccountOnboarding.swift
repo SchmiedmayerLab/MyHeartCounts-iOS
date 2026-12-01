@@ -109,6 +109,8 @@ struct AccountOnboarding: View {
                     // we hide the back button here, to prevent the user from returning to the "re-activate account" page
                     // (in case that's presented), since that yes/no decision should only be made once.
                     .navigationBarBackButtonHidden()
+                    // the disclaimers read the `ConsentManager` from the environment
+                    .injectingGrove()
             }
         } else {
             // the user does not need to go through the whole flow,

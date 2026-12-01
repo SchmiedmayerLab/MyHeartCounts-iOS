@@ -13,13 +13,14 @@ import GroveConsent
 import GroveFoundation
 import GroveOnboarding
 import GroveViews
+import MHCStudyDefinition
 import SwiftUI
 
 
+/// Questions that check the participant understood what they read before the consent;
+/// the participant signs the consent once all answers are correct.
 struct ComprehensionScreening: View {
-    @Environment(ConsentManager.self)
-    private var consentManager
-    
+    let studyVariant: StudyVariant
     let consentDoc: ConsentDocument
     /// Work that the consent step performs after storing the signed consent, before the flow continues.
     let onSigned: (@MainActor () async throws -> Void)?
@@ -27,7 +28,10 @@ struct ComprehensionScreening: View {
     var body: some View {
         SinglePageScreening(
             title: "COMPREHENSION_STEP_TITLE",
-            subtitle: "COMPREHENSION_STEP_SUBTITLE"
+            subtitle: studyVariant.localized(
+                stanford: "COMPREHENSION_STEP_SUBTITLE",
+                imperial: "COMPREHENSION_STEP_SUBTITLE_IMPERIAL"
+            )
         ) {
             Question(
                 question: "COMPREHENSION_QUESTION_1",
@@ -47,25 +51,10 @@ struct ComprehensionScreening: View {
             }
             return isTrue(\.seekHelpIfNotFeelingWell) && isTrue(\.studyParticipationIsVoluntary) && isTrue(\.canStopParticipatingAtAnyTime)
         } continue: { _, path in
-            let showConsent: @MainActor () -> Void = { [consentDoc, onSigned] in
-                path.append {
-                    Consent(document: consentDoc, onSigned: onSigned)
-                        .onboardingStep(.consent)
-                        .injectingGrove()
-                }
-            }
-            if let participantInformation = consentManager.loadParticipantInformation() {
-                path.append {
-                    ParticipantInformationSheet(
-                        document: participantInformation,
-                        privacyNotice: consentManager.loadPrivacyNotice(),
-                        continueAction: showConsent
-                    )
-                        .onboardingStep(.participantInformation)
-                        .injectingGrove()
-                }
-            } else {
-                showConsent()
+            path.append {
+                Consent(document: consentDoc, onSigned: onSigned)
+                    .onboardingStep(.consent)
+                    .injectingGrove()
             }
         }
     }
@@ -102,7 +91,7 @@ private struct Question: ScreeningComponent {
 #if DEBUG
 #Preview {
     ManagedNavigationStack {
-        ComprehensionScreening(consentDoc: .previewDoc, onSigned: nil)
+        ComprehensionScreening(studyVariant: .stanford, consentDoc: .previewDoc, onSigned: nil)
     }
     .environment(OnboardingDataCollection())
 }

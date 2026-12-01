@@ -32,6 +32,7 @@ struct AccountSheet: View {
     @Environment(ConsentManager.self) private var consentManager: ConsentManager?
     @Environment(HistoricalHealthSamplesExportManager.self) private var historicalDataExportMgr
     @Environment(ManagedFileUpload.self) private var managedFileUpload
+    @Environment(MyHeartCountsStandard.self) private var standard
     @Environment(SensorKitDataFetcher.self) private var sensorKitDataFetcher
     @Environment(StudyManager.self) private var studyManager
     // swiftlint:enable attributes
@@ -41,6 +42,8 @@ struct AccountSheet: View {
     @State private var isPresentingFeedbackSheet = false
     @State private var withdrawalSigning: WithdrawalSigningRequest?
     @State private var activeAccountAction: AccountAction?
+    /// Whether the participant's most recent consent agreed to the eCoach (UK study), if known.
+    @State private var eCoachConsent: Bool? // swiftlint:disable:this discouraged_optional_boolean
     
     @AccountFeatureFlagQuery(.isDebugModeEnabled)
     private var debugModeEnabled
@@ -88,6 +91,9 @@ struct AccountSheet: View {
             }
         }
         .accessibilityIdentifier("MHC:AccountSheet")
+        .task(id: account.details?.didOptInToTrial) {
+            await updateECoachConsent()
+        }
         .viewStateAlert(state: $viewState)
         .accountActionAlert(currentAction: $activeAccountAction, perform: performAccountAction)
     }
@@ -202,7 +208,7 @@ struct AccountSheet: View {
         NavigationLink("View Participation Stats") {
             ParticipationStatsView(enrollment: enrollment)
         }
-        PostTrialNudgesToggle()
+        trialToggles
         UpdateComorbiditiesButton()
         NavigationLink("Review Consent Forms") {
             SignedConsentForms()
@@ -300,9 +306,54 @@ extension AccountSheet {
 
 
 extension AccountSheet {
-    private struct PostTrialNudgesToggle: View {
+    /// The toggles for the trial's coaching messages.
+    ///
+    /// In the UK study, participants who agreed to the eCoach in their consent can leave it, and rejoin it later, without leaving the study;
+    /// the post-trial nudges toggle shows while they take part.
+    @ViewBuilder private var trialToggles: some View {
+        let postTrialToggle = AccountDetailToggle(
+            \.postTrialNudgesOptIn,
+            title: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_TITLE",
+            subtitle: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_SUBTITLE"
+        )
+        switch DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford) {
+        case .stanford:
+            postTrialToggle
+        case .imperial:
+            let isTakingPart = account.details?.didOptInToTrial == true
+            if isTakingPart || eCoachConsent == true {
+                AccountDetailToggle(\.didOptInToTrial, title: "ECOACH_TOGGLE_TITLE", subtitle: "ECOACH_TOGGLE_SUBTITLE")
+            }
+            if isTakingPart {
+                postTrialToggle
+            }
+        }
+    }
+    
+    private func updateECoachConsent() async {
+        guard DeferredConfigLoading.currentStudyVariant.effective() == .imperial, eCoachConsent == nil else {
+            return
+        }
+        if account.details?.didOptInToTrial == true {
+            // only participants whose consent agreed to the eCoach take part in it;
+            // remembering this keeps the toggle visible after they switch it off.
+            eCoachConsent = true
+        } else {
+            eCoachConsent = await standard.latestConsentAgreesToTrial()
+        }
+    }
+}
+
+
+extension AccountSheet {
+    /// A toggle that edits one of the participant's boolean account details.
+    private struct AccountDetailToggle: View {
         @Environment(Account.self)
         private var account
+        
+        private let keyPath: WritableKeyPath<AccountDetails, Bool?> & Sendable // swiftlint:disable:this discouraged_optional_boolean
+        private let title: LocalizedStringResource
+        private let subtitle: LocalizedStringResource
         
         @State private var value = false
         @State private var updateTask: Task<Void, Never>?
@@ -311,13 +362,13 @@ extension AccountSheet {
         var body: some View {
             Toggle(isOn: $value) {
                 VStack(alignment: .leading) {
-                    Text("POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_TITLE")
-                    Text("POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_SUBTITLE")
+                    Text(title)
+                    Text(subtitle)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .onChange(of: account.details?.postTrialNudgesOptIn ?? false, initial: true) { _, newValue in
+            .onChange(of: account.details?[keyPath: keyPath] ?? false, initial: true) { _, newValue in
                 shouldHandleUpdates = false
                 value = newValue
                 shouldHandleUpdates = true
@@ -331,13 +382,23 @@ extension AccountSheet {
                     do {
                         try await Task.sleep(for: .seconds(0.25))
                         var details = AccountDetails()
-                        details.postTrialNudgesOptIn = newValue
+                        details[keyPath: keyPath] = newValue
                         try await account.accountService.updateAccountDetails(AccountModifications(modifiedDetails: details))
                     } catch {
                         // we silently ignore the error here
                     }
                 }
             }
+        }
+        
+        init(
+            _ keyPath: WritableKeyPath<AccountDetails, Bool?> & Sendable, // swiftlint:disable:this discouraged_optional_boolean
+            title: LocalizedStringResource,
+            subtitle: LocalizedStringResource
+        ) {
+            self.keyPath = keyPath
+            self.title = title
+            self.subtitle = subtitle
         }
     }
 }
