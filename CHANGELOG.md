@@ -42,6 +42,10 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - The app takes about 48 MB less space on iPhone and about 55 MB less on Apple Watch.
 - UK study: participants who withdrew and log back in to re-enroll now sign the consent again.
 - Health records now upload as one archive per batch, including the files the Health app stores with them.
+- Onboarding has a new "Important Information About the App" screen before the consent: the app does not provide medical care, and says where to get urgent help.
+- UK study: the onboarding screens, the HealthKit "Learn More" text and the final welcome screen use Imperial's updated wording.
+- UK study: participants read the Participant Information Sheet before the consent review questions, which now ask about the Participant Information Sheet.
+- UK study: Review Consent Forms also shows the current Participant Information Sheet.
 
 
 ## 4.0.7 (2026-08-08)

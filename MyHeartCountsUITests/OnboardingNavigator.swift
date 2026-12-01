@@ -163,7 +163,8 @@ struct OnboardingNavigator { // swiftlint:disable:this type_body_length
         struct StepInfo {
             let title: String
             let bodyPrefix: String
-            let learnMorePrefix: String
+            /// `nil` if the step has no "Learn More" button
+            let learnMorePrefix: String?
         }
         
         let steps = [
@@ -186,6 +187,11 @@ struct OnboardingNavigator { // swiftlint:disable:this type_body_length
                 title: "Risks, Benefits & Your Rights",
                 bodyPrefix: "Participation is completely voluntary",
                 learnMorePrefix: "Physical risks are minimal"
+            ),
+            StepInfo(
+                title: "Important Information About the App",
+                bodyPrefix: "The My Heart Counts app is for research",
+                learnMorePrefix: nil
             )
         ]
         
@@ -195,12 +201,16 @@ struct OnboardingNavigator { // swiftlint:disable:this type_body_length
                 app.staticTexts.matching("label BEGINSWITH %@", step.bodyPrefix).firstMatch.waitForExistence(timeout: 2),
                 "Unable to find staticText with prefix '\(step.bodyPrefix)'"
             )
-            app.buttons["Learn More"].tap()
-            XCTAssert(
-                app.staticTexts.matching("label BEGINSWITH %@", step.learnMorePrefix).firstMatch.waitForExistence(timeout: 2),
-                "Unable to find staticText with prefix '\(step.learnMorePrefix)'"
-            )
-            app.navigationBars.buttons["Close"].tap()
+            if let learnMorePrefix = step.learnMorePrefix {
+                app.buttons["Learn More"].tap()
+                XCTAssert(
+                    app.staticTexts.matching("label BEGINSWITH %@", learnMorePrefix).firstMatch.waitForExistence(timeout: 2),
+                    "Unable to find staticText with prefix '\(learnMorePrefix)'"
+                )
+                app.navigationBars.buttons["Close"].tap()
+            } else {
+                XCTAssertFalse(app.buttons["Learn More"].exists)
+            }
             app.buttons["Continue"].tap()
         }
     }
