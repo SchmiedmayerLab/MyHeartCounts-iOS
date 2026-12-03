@@ -48,6 +48,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - UK study: Review Consent Forms also shows the current Participant Information Sheet.
 - UK study: participants who agreed to the eCoach can turn its messages (notifications and the message on the home tab) off and on again in the account sheet, without leaving the study.
 - US study: participants who joined the activity coaching trial can leave it and rejoin it in the account sheet, without leaving the study. The post-trial nudges toggle only shows while they take part in the trial.
+- Fixed an empty (black) screen on every launch after a logout that was cut short, for example by closing the app while it was logging out; the app now shows the onboarding again.
 - Heart Health dashboard: blood pressure, blood glucose, HbA1c, BMI and LDL are now entered through short questionnaires, like the diet, mental wellbeing and nicotine tiles. Entered values now appear on the dashboard also when they aren't saved to the Health app.
 
 
