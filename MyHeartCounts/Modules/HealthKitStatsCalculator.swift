@@ -683,8 +683,11 @@ extension HealthKitStatsCalculator {
             )
             for try await result in results {
                 let samples = try await healthKit.query(input.sampleType, timeRange: .ever, predicate: month.samplesStartingInMonthPredicate)
-                let entries = samples.filter { !$0.hasServerWrittenStats }.map { sample in
-                    StatsDocument.Quantity(
+                let entries = samples.compactMap { sample -> StatsDocument.Quantity? in
+                    guard !sample.hasServerWrittenStats else {
+                        return nil
+                    }
+                    return StatsDocument.Quantity(
                         date: sample.startDate,
                         unit: unit,
                         value: sample.quantity.doubleValue(for: unit)
@@ -849,8 +852,9 @@ extension HealthKitStatsCalculator {
             )
             for try await result in results {
                 let samples = try await self.healthKit.query(.bloodPressure, timeRange: .ever, predicate: month.samplesStartingInMonthPredicate)
-                let entries = samples.filter { !$0.hasServerWrittenStats }.compactMap { correlation -> StatsDocument.BloodPressure? in
-                    guard let systolic = correlation.objects(for: .bloodPressureSystolic).first,
+                let entries = samples.compactMap { correlation -> StatsDocument.BloodPressure? in
+                    guard !correlation.hasServerWrittenStats,
+                          let systolic = correlation.objects(for: .bloodPressureSystolic).first,
                           let diastolic = correlation.objects(for: .bloodPressureDiastolic).first else {
                         return nil
                     }
