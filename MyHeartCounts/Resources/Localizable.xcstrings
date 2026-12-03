@@ -14671,6 +14671,52 @@
           }
         }
       }
+    },
+    "TRIAL_TOGGLE_TITLE" : {
+      "comment" : "Stanford study: account sheet toggle for taking part in the physical activity coaching trial",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity Coaching Trial"
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity Coaching Trial"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensayo de entrenamiento de actividad física"
+          }
+        }
+      }
+    },
+    "TRIAL_TOGGLE_SUBTITLE" : {
+      "comment" : "Stanford study: explanation below the coaching trial toggle in the account sheet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Physical activity coaching messages, as notifications and in the app. Turn them off at any time without leaving the study, and back on whenever you like."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Physical activity coaching messages, as notifications and in the app. Turn them off at any time without leaving the study, and back on whenever you like."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensajes de entrenamiento sobre actividad física, como notificaciones y en la aplicación. Puede desactivarlos en cualquier momento sin abandonar el estudio y volver a activarlos cuando quiera."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
