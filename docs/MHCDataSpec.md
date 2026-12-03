@@ -417,6 +417,13 @@ SPDX-License-Identifier: MIT
   - deletions that still find their matching sample in the local upload buffer are reconciled locally; neither the sample nor the deletion record reaches the server in that case
 - Server-side, samples are never physically deleted; the `deleteHealthSamples` function instead marks the affected FHIR resources as entered-in-error
 
+### Dashboard Entry Deletion
+- The details of the blood pressure, blood glucose, BMI and LDL tiles list the participant's dashboard entries, read from their dashboard entry questionnaire responses (not from the stats documents)
+  - entries made before the dashboard entry questionnaires aren't listed; those saved into the Health app can be deleted there
+- Deleting an entry sets its questionnaire response's `status` to `entered-in-error`; the response document stays, as the record of what the participant entered, and the server removes the stats entries and observations it extracted from it
+- The app also deletes the HealthKit samples it saved for the entry (those carrying the response's id in the `MHCQuestionnaireResponseID` metadata key; for blood pressure, the correlation and its members); these deletions then go through the regular deletions buffer
+  - if the samples are already gone, or MHC may no longer write the types, the response is marked all the same
+
 ### Server-Side Retention
 - Every change to the user document is versioned server-side into `/users/{uid}/documentSnapshots` (excluding a handful of volatile fields, e.g. `fcmToken` and `lastActiveDate`); this history is retained indefinitely and is not client-accessible
 - Delivered (and failed) nudge notifications are retained in `/users/{uid}/notificationHistory`
@@ -431,7 +438,7 @@ Not all data in the user's firestore tree is written by the app; the backend als
   - Mental Well-Being (WHO-5) score → `HealthObservations_MHCCustomSampleTypeWHO5Score`
   - Nicotine Exposure score → `HealthObservations_MHCCustomSampleTypeNicotineExposure`
   - LDL values parsed from the Heart Risk questionnaire → `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement`
-  - Values entered through the dashboard entry questionnaires → the stats documents' `questionnaire` source (blood pressure, blood glucose readings, weight, height, BMI), `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement` (LDL), and `HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c` (HbA1c). Handling a response again changes nothing, and deleting a response's document removes what was extracted from it
+  - Values entered through the dashboard entry questionnaires → the stats documents' `questionnaire` source (blood pressure, blood glucose readings, weight, height, BMI), `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement` (LDL), and `HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c` (HbA1c). Handling a response again changes nothing, and deleting a response's document, or marking the response `entered-in-error`, removes what was extracted from it
   - I.e.: the score collections the dashboard reads (see below) are populated by the server, not by the app
   - Note: since the trigger runs on every write, re-writing a questionnaire response produces an additional score observation
 - Nudge notifications: the backend plans nudges into `/users/{uid}/notificationBacklog`, delivers them via FCM, and archives each result (incl. delivery status) into `/users/{uid}/notificationHistory`
