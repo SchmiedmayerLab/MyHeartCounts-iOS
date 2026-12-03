@@ -478,8 +478,10 @@ extension DashboardEntryQuestionnaire {
             case .bloodGlucose:
                 // HbA1c values have no HealthKit type
                 [component(for: kind.healthKitTypes, when: glucoseKind.selected(.reading))]
-            case .bodyMassIndex where writeAccess(kind.healthKitTypes) == .denied:
-                // a directly entered BMI needs access to the BMI type only
+            case .bodyMassIndex where writeAccess(kind.healthKitTypes) == .denied
+                    && writeAccess([SampleType.bodyMassIndex.hkSampleType]) != .denied:
+                // a directly entered BMI needs access to the BMI type only, so only weight-and-height entries get the notice
+                // (each item may appear only once, so this split applies only when the two modes differ)
                 [
                     component(for: [SampleType.bodyMassIndex.hkSampleType], when: bmiInputMode.selected(.bodyMassIndex)),
                     component(for: kind.healthKitTypes, when: bmiInputMode.selected(.weightAndHeight))
