@@ -56,6 +56,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - HealthKit data (new and historical samples, and deletions) now uploads as zip archives, like SensorKit and clinical records. Each archive holds the FHIR Bundle and a summary of the batch (sample type, number of samples, time span).
 - Heart Health dashboard: blood pressure, blood glucose, HbA1c, BMI and LDL are now entered through short questionnaires, like the diet, mental wellbeing and nicotine tiles. Entered values now appear on the dashboard also when they aren't saved to the Health app.
 - Heart Health dashboard: LDL and HbA1c values, including those from the Heart Risk questionnaire and those entered in earlier app versions, now come from the server's monthly health statistics, like the other measurements. A Heart Risk answer no longer shows up twice.
+- Heart Health dashboard: the blood pressure, blood glucose, BMI and LDL details now list the entered values. Deleting one (swipe left) removes it from the dashboard and the Health app, e.g. to fix a mistyped value.
 
 
 ## 4.0.7 (2026-08-08)

@@ -14,6 +14,8 @@ import Foundation
 struct MHCFirestoreQuerySpecification: Hashable, Sendable {
     enum Filter: Hashable, Sendable {
         case documentId(in: ClosedRange<String>)
+        /// The documents whose string field `fieldName` lies in `range`.
+        case field(_ fieldName: String, in: ClosedRange<String>)
 
         fileprivate var firestoreFilter: FirebaseFirestore.Filter {
             switch self {
@@ -21,6 +23,11 @@ struct MHCFirestoreQuerySpecification: Hashable, Sendable {
                 .andFilter([
                     .whereField(FieldPath.documentID(), isGreaterOrEqualTo: range.lowerBound),
                     .whereField(FieldPath.documentID(), isLessThanOrEqualTo: range.upperBound)
+                ])
+            case let .field(fieldName, range):
+                .andFilter([
+                    .whereField(fieldName, isGreaterOrEqualTo: range.lowerBound),
+                    .whereField(fieldName, isLessThanOrEqualTo: range.upperBound)
                 ])
             }
         }
