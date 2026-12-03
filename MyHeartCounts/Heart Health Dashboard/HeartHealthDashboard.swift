@@ -292,6 +292,9 @@ private struct HealthDashboardQuestionnaireView: View {
     @Environment(\.locale)
     private var locale
 
+    @Environment(\.calendar)
+    private var calendar
+
     private let source: Source
     @State private var questionnaire: GroveQuestionnaire.Questionnaire?
     @State private var dataEntryQuestionnaire: DashboardEntryQuestionnaire?
@@ -309,6 +312,8 @@ private struct HealthDashboardQuestionnaireView: View {
                     }
                     dismiss()
                 }
+                // the date pickers must use the calendar the generated questionnaire's dates are in
+                .environment(\.calendar, dataEntryQuestionnaire?.calendar ?? calendar)
             } else if let loadErrorDescription {
                 ContentUnavailableView {
                     Label("Unable to Load Questionnaire", systemSymbol: .exclamationmarkTriangle)
@@ -342,8 +347,9 @@ private struct HealthDashboardQuestionnaireView: View {
                 loadErrorDescription = error.localizedDescription
             }
         case .dataEntry(let kind):
-            let access = HealthWriteAccess(kind.healthKitTypes.map { healthKit.healthStore.authorizationStatus(for: $0) })
-            let dataEntryQuestionnaire = DashboardEntryQuestionnaire(kind, healthWriteAccess: access)
+            let dataEntryQuestionnaire = DashboardEntryQuestionnaire(kind) { types in
+                HealthWriteAccess(types.map { healthKit.healthStore.authorizationStatus(for: $0) })
+            }
             self.dataEntryQuestionnaire = dataEntryQuestionnaire
             questionnaire = dataEntryQuestionnaire.questionnaire
         }

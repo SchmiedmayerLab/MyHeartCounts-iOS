@@ -73,17 +73,29 @@ struct DashboardEntryQuestionnaire {
     let kind: Kind
     let questionnaire: GroveQuestionnaire.Questionnaire
     private let questions: Questions
-    /// Whether the questionnaire asks whether to save the entered values into the Health app.
+    /// Whether the questionnaire asks whether to save the entered values into the Health app (for some of its answers, at least).
     private let asksToSaveToHealthApp: Bool
 
-    /// - parameter healthWriteAccess: Whether MHC may save the questionnaire's HealthKit types (``Kind/healthKitTypes``) into the Health app.
-    init(_ kind: Kind, healthWriteAccess: HealthWriteAccess, now: Date = .now, calendar: Calendar = .current) {
+    /// The calendar the questionnaire's dates are in, which its sheet's date pickers must use as well.
+    ///
+    /// Always Gregorian: Grove writes a date answer's components into the FHIR response as Gregorian ones.
+    var calendar: Calendar {
+        questions.calendar
+    }
+
+    /// - parameter writeAccess: Whether MHC may save samples of the given HealthKit types into the Health app.
+    init(
+        _ kind: Kind,
+        writeAccess: (_ types: [HKSampleType]) -> HealthWriteAccess,
+        now: Date = .now,
+        calendar: Calendar = .gregorianInCurrentTimeZone
+    ) {
         let questions = Questions(now: now, calendar: calendar)
-        let asksToSaveToHealthApp = !kind.healthKitTypes.isEmpty && healthWriteAccess != .denied
+        let healthApp = questions.healthAppComponents(of: kind, writeAccess: writeAccess)
         self.kind = kind
         self.questions = questions
-        self.asksToSaveToHealthApp = asksToSaveToHealthApp
-        let components = questions.components(of: kind, asksToSaveToHealthApp: asksToSaveToHealthApp)
+        self.asksToSaveToHealthApp = healthApp.asksToSaveToHealthApp
+        let components = questions.components(of: kind) + healthApp.components
         // a single page, which mirrors a FHIR group named after it
         let section = GroveQuestionnaire.Questionnaire.Section(
             id: "entry",
@@ -101,11 +113,17 @@ struct DashboardEntryQuestionnaire {
     }
     
     
-    /// Whether the participant wants the entered values in the Health app as well.
+    /// Whether to save the entered values into the Health app as well: unless the participant answered No.
+    ///
+    /// Without that answer (the questionnaire doesn't ask, as MHC may not save some of the types there), saving still
+    /// checks the actual samples' types, and puts them into the upload queue instead if MHC may not save them.
     func savesToHealthApp(_ responses: QuestionnaireResponses) -> Bool {
-        asksToSaveToHealthApp && responses[questions.saveToHealthApp] ?? true
+        guard asksToSaveToHealthApp else {
+            return true
+        }
+        return responses[questions.saveToHealthApp] ?? true
     }
-    
+
     /// The HealthKit samples the entered values are saved as, in the Health app; empty if the values have no HealthKit type.
     ///
     /// - parameter questionnaireResponseID: The id of the uploaded questionnaire response, recorded in each sample's metadata.
@@ -422,8 +440,8 @@ extension DashboardEntryQuestionnaire {
             ucumCodes[unit] ?? unit.unitString
         }
 
-        /// The questions a questionnaire asks, in order.
-        func components(of kind: Kind, asksToSaveToHealthApp: Bool) -> [any QuestionnaireComponent] {
+        /// The questions a questionnaire asks about the measurement, in order.
+        func components(of kind: Kind) -> [any QuestionnaireComponent] {
             let measurement: [any QuestionnaireComponent] = switch kind {
             case .bloodPressure:
                 [systolic, diastolic]
@@ -434,30 +452,44 @@ extension DashboardEntryQuestionnaire {
             case .bloodLipids:
                 [ldl]
             }
-            let healthApp: [any QuestionnaireComponent] = if kind.healthKitTypes.isEmpty {
-                []
-            } else if !asksToSaveToHealthApp {
-                [healthAppNotice]
-            } else if kind == .bloodGlucose {
-                // HbA1c values have no HealthKit type
-                [saveToHealthApp.enabledWhen(glucoseKind.selected(.reading))]
-            } else {
-                [saveToHealthApp]
-            }
-            return [date] + measurement + healthApp
+            return [date] + measurement
         }
-    }
-}
 
-
-extension HKObject {
-    /// The metadata key under which MHC records the id of the questionnaire response through which the participant entered a sample
-    /// (see ``DashboardEntryQuestionnaire``).
-    static let questionnaireResponseIDMetadataKey = "MHCQuestionnaireResponseID"
-
-    /// Whether the server writes this sample's stats entries itself, from the questionnaire response through which the participant
-    /// entered it. The HealthKit stats skip such samples, which would otherwise appear twice on the dashboard.
-    var hasServerWrittenStats: Bool {
-        metadata?[Self.questionnaireResponseIDMetadataKey] != nil
+        /// What a questionnaire says about the Health app, after the measurement: it asks whether to save the values there,
+        /// or, where MHC may not save their types, says that it won't.
+        func healthAppComponents(
+            of kind: Kind,
+            writeAccess: ([HKSampleType]) -> HealthWriteAccess
+        ) -> (components: [any QuestionnaireComponent], asksToSaveToHealthApp: Bool) {
+            var asksToSaveToHealthApp = false
+            func component(
+                for types: [HKSampleType],
+                when condition: GroveQuestionnaire.Questionnaire.Condition? = nil
+            ) -> any QuestionnaireComponent {
+                guard writeAccess(types) != .denied else {
+                    return condition.map { healthAppNotice.enabledWhen($0) } ?? healthAppNotice
+                }
+                asksToSaveToHealthApp = true
+                return condition.map { saveToHealthApp.enabledWhen($0) } ?? saveToHealthApp
+            }
+            let components: [any QuestionnaireComponent] = switch kind {
+            case .bloodPressure:
+                [component(for: kind.healthKitTypes)]
+            case .bloodGlucose:
+                // HbA1c values have no HealthKit type
+                [component(for: kind.healthKitTypes, when: glucoseKind.selected(.reading))]
+            case .bodyMassIndex where writeAccess(kind.healthKitTypes) == .denied:
+                // a directly entered BMI needs access to the BMI type only
+                [
+                    component(for: [SampleType.bodyMassIndex.hkSampleType], when: bmiInputMode.selected(.bodyMassIndex)),
+                    component(for: kind.healthKitTypes, when: bmiInputMode.selected(.weightAndHeight))
+                ]
+            case .bodyMassIndex:
+                [component(for: kind.healthKitTypes)]
+            case .bloodLipids:
+                []
+            }
+            return (components, asksToSaveToHealthApp)
+        }
     }
 }
