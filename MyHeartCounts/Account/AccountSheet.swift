@@ -42,8 +42,8 @@ struct AccountSheet: View {
     @State private var isPresentingFeedbackSheet = false
     @State private var withdrawalSigning: WithdrawalSigningRequest?
     @State private var activeAccountAction: AccountAction?
-    /// Whether the participant's most recent consent agreed to the eCoach (UK study), if known.
-    @State private var eCoachConsent: Bool? // swiftlint:disable:this discouraged_optional_boolean
+    /// Whether the participant's most recent consent agreed to the trial (the UK study's eCoach), if known.
+    @State private var trialConsent: Bool? // swiftlint:disable:this discouraged_optional_boolean
     
     @AccountFeatureFlagQuery(.isDebugModeEnabled)
     private var debugModeEnabled
@@ -92,7 +92,7 @@ struct AccountSheet: View {
         }
         .accessibilityIdentifier("MHC:AccountSheet")
         .task(id: account.details?.didOptInToTrial) {
-            await updateECoachConsent()
+            await updateTrialConsent()
         }
         .viewStateAlert(state: $viewState)
         .accountActionAlert(currentAction: $activeAccountAction, perform: performAccountAction)
@@ -308,38 +308,37 @@ extension AccountSheet {
 extension AccountSheet {
     /// The toggles for the trial's coaching messages.
     ///
-    /// In the UK study, participants who agreed to the eCoach in their consent can leave it, and rejoin it later, without leaving the study;
+    /// Participants who agreed to the trial (the UK study's eCoach) in their consent can leave it, and rejoin it later, without leaving the study;
     /// the post-trial nudges toggle shows while they take part.
     @ViewBuilder private var trialToggles: some View {
-        let postTrialToggle = AccountDetailToggle(
-            \.postTrialNudgesOptIn,
-            title: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_TITLE",
-            subtitle: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_SUBTITLE"
-        )
-        switch DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford) {
-        case .stanford:
-            postTrialToggle
-        case .imperial:
-            let isTakingPart = account.details?.didOptInToTrial == true
-            if isTakingPart || eCoachConsent == true {
-                AccountDetailToggle(\.didOptInToTrial, title: "ECOACH_TOGGLE_TITLE", subtitle: "ECOACH_TOGGLE_SUBTITLE")
-            }
-            if isTakingPart {
-                postTrialToggle
-            }
+        let isTakingPart = account.details?.didOptInToTrial == true
+        if isTakingPart || trialConsent == true {
+            let studyVariant = DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
+            AccountDetailToggle(
+                \.didOptInToTrial,
+                title: studyVariant.localized(stanford: "TRIAL_TOGGLE_TITLE", imperial: "ECOACH_TOGGLE_TITLE"),
+                subtitle: studyVariant.localized(stanford: "TRIAL_TOGGLE_SUBTITLE", imperial: "ECOACH_TOGGLE_SUBTITLE")
+            )
+        }
+        if isTakingPart {
+            AccountDetailToggle(
+                \.postTrialNudgesOptIn,
+                title: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_TITLE",
+                subtitle: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_SUBTITLE"
+            )
         }
     }
     
-    private func updateECoachConsent() async {
-        guard DeferredConfigLoading.currentStudyVariant.effective() == .imperial, eCoachConsent == nil else {
+    private func updateTrialConsent() async {
+        guard trialConsent == nil else {
             return
         }
         if account.details?.didOptInToTrial == true {
-            // only participants whose consent agreed to the eCoach take part in it;
+            // only participants whose consent agreed to the trial take part in it;
             // remembering this keeps the toggle visible after they switch it off.
-            eCoachConsent = true
+            trialConsent = true
         } else {
-            eCoachConsent = await standard.latestConsentAgreesToTrial()
+            trialConsent = await standard.latestConsentAgreesToTrial()
         }
     }
 }
