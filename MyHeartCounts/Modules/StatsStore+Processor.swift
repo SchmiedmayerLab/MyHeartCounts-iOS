@@ -62,6 +62,8 @@ extension StatsStore {
             let sourcePolicy: SourcePolicy
             let unit: HKUnit
             let aggregationKind: StatisticsAggregationOption
+            /// The sample type whose conversions to use (HbA1c's units aren't related by a factor; see ``HbA1cScale``).
+            var sampleType: MHCQuantitySampleType?
         }
 
         static func quantity(
@@ -77,7 +79,8 @@ extension StatsStore {
                 timeRange: timeRange,
                 sourcePolicy: sourcePolicy,
                 unit: metric.sampleType.canonicalUnit,
-                aggregationKind: aggregationKind
+                aggregationKind: aggregationKind,
+                sampleType: metric.sampleType
             )
             var diagnostics: [Diagnostic] = []
             var values = try selectedValues(documents: documents, input: input, diagnostics: &diagnostics)
@@ -88,7 +91,7 @@ extension StatsStore {
                 elements: values.map {
                     QuantitySample(
                         id: UUID(),
-                        sampleType: .healthKit(metric.sampleType),
+                        sampleType: metric.sampleType,
                         unit: input.unit,
                         value: $0.amount,
                         startDate: $0.range.lowerBound,
@@ -260,7 +263,11 @@ extension StatsStore.Processor {
             return nil
         }
         func converted(_ amount: Double) -> Double {
-            HKQuantity(unit: entry.unit, doubleValue: amount).doubleValue(for: input.unit)
+            if let sampleType = input.sampleType {
+                sampleType.convert(amount, from: entry.unit, to: input.unit)
+            } else {
+                HKQuantity(unit: entry.unit, doubleValue: amount).doubleValue(for: input.unit)
+            }
         }
         return Value(
             range: range,

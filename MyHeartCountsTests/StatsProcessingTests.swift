@@ -66,6 +66,40 @@ struct StatsProcessingTests {
     }
 
     @Test
+    func labValuesReadServerWrittenEntries() throws {
+        func quantity(_ hour: Double, _ value: Double, _ unit: HKUnit) -> StatsDocument.Entry {
+            .quantity(StatsDocument.Quantity(date: date(hour), unit: unit, value: value))
+        }
+        let ldlSources: [String: [StatsDocument.Entry]] = [
+            "questionnaire": [quantity(2, 132, .milligramsPerDeciliter)],
+            "legacy-observation": [quantity(1, 140, .milligramsPerDeciliter)]
+        ]
+        let ldl = try StatsStore.Processor.quantity(
+            documents: [document(.ldlCholesterol, ldlSources)],
+            metric: .ldlCholesterol,
+            timeRange: range,
+            aggregationKind: .avg
+        )
+        #expect(ldl.elements.map(\.sampleType) == [.custom(.bloodLipids), .custom(.bloodLipids)])
+        #expect(ldl.elements.map { $0.value(as: .milligramsPerDeciliter) } == [140, 132])
+        #expect(ldl.contributingSourceIDs == ["questionnaire", "legacy-observation"])
+        // HbA1c's units differ by an offset, which a plain unit conversion would get wrong (48 mmol/mol is 6.54 %, not 4.8 %).
+        let hbA1cSources: [String: [StatsDocument.Entry]] = [
+            "questionnaire": [quantity(1, 6.5, .percent()), quantity(2, 48, .hbA1cMillimolesPerMole)]
+        ]
+        let hbA1c = try StatsStore.Processor.quantity(
+            documents: [document(.hbA1c, hbA1cSources)],
+            metric: .hbA1c,
+            timeRange: range,
+            aggregationKind: .avg
+        )
+        let percentages = hbA1c.elements.map { $0.value(as: .percent()) }
+        #expect(percentages.count == 2)
+        #expect(abs(percentages[0] - 6.5) < 1e-9)
+        #expect(abs(percentages[1] - 6.54) < 0.01)
+    }
+
+    @Test
     func strictPolicyRejectsCompetingCumulativeTotals() {
         let sources = [healthKit: [sumBucket(0, amount: 100)], "wearable": [sumBucket(0, amount: 200)]]
         #expect(throws: StatsStore.Processor.Error.self) {

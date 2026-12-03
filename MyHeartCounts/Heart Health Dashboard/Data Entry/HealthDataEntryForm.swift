@@ -17,9 +17,10 @@ import SwiftUI
 /// What a ``HealthDataEntryForm`` saves.
 enum HealthDataEntry {
     /// Samples of HealthKit types.
+    ///
+    /// Values of MHC's custom types (e.g. LDL cholesterol or HbA1c) are entered through questionnaires instead, from which
+    /// the backend extracts them (see ``DashboardEntryQuestionnaire``).
     case healthKit([HKSample])
-    /// A sample of one of MHC's custom types.
-    case custom(QuantitySample)
 
     /// Where the form saves an entry.
     enum Destination {
@@ -28,8 +29,6 @@ enum HealthDataEntry {
         /// Straight into MHC's upload queue, as the participant doesn't want the samples in the Health app, or MHC may not
         /// save them there (see ``UnsavedHealthKitSample``).
         case healthKitSamplesUpload([HKSample])
-        /// Uploaded directly; samples of MHC's custom types only exist in MHC's backend.
-        case customSampleUpload(QuantitySample)
     }
 
     /// Where the form saves the entry: into the Health app only if the participant wants it there (`savingToHealthApp`)
@@ -42,8 +41,6 @@ enum HealthDataEntry {
             } else {
                 .healthKitSamplesUpload(samples)
             }
-        case .custom(let sample):
-            .customSampleUpload(sample)
         }
     }
 }
@@ -210,7 +207,7 @@ extension HealthDataEntry {
             HealthWriteAccess(healthKitTypes.map { healthKit.healthStore.authorizationStatus(for: $0) })
         }
         var access = currentAccess()
-        if case .healthKit = self, savingToHealthApp, access == .notAskedYet {
+        if savingToHealthApp, access == .notAskedYet {
             // if asking fails, the access stays undetermined, and the entry goes straight into the upload queue
             try? await healthKit.askForAuthorization(for: .init(readAndWrite: healthKitTypes))
             access = currentAccess()
@@ -222,8 +219,6 @@ extension HealthDataEntry {
             // The samples would otherwise reach the upload queue through MHC's HealthKit data collection; their records
             // state MHC as their source, as they would have had MHC saved them.
             try await standard.uploadHealthObservations(samples.map(UnsavedHealthKitSample.init))
-        case .customSampleUpload(let sample):
-            try await standard.uploadHealthObservation(sample)
         }
     }
 }
