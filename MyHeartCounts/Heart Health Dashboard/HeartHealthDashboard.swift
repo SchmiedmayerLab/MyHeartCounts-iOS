@@ -17,6 +17,7 @@ import GroveQuestionnaireFHIR
 import GroveQuestionnaireUI
 import GroveStudy
 import GroveViews
+import HealthKit
 import MHCStudyDefinition
 import MyHeartCountsShared
 import SFSafeSymbols
@@ -240,60 +241,69 @@ extension HeartHealthDashboard {
     }
     
     
+    /// Every tile's data entry is a questionnaire: the score questionnaires come from the study bundle, and the measurement
+    /// questionnaires are generated (see ``DashboardEntryQuestionnaire``).
+    ///
     /// A questionnaire brings its own navigation stack; nesting it in another one hides its primary action.
     @ViewBuilder
     static func addSampleSheet(for keyPath: KeyPath<CVHScore, ScoreResult>) -> some View {
         switch keyPath {
         case \.nicotineExposureScore:
-            HealthDashboardQuestionnaireView(questionnaireName: "NicotineExposure")
+            HealthDashboardQuestionnaireView(.studyBundle(questionnaireName: "NicotineExposure"))
         case \.dietScore:
-            HealthDashboardQuestionnaireView(questionnaireName: "Diet")
+            HealthDashboardQuestionnaireView(.studyBundle(questionnaireName: "Diet"))
         case \.mentalHealthScore:
-            HealthDashboardQuestionnaireView(questionnaireName: "WHO5")
+            HealthDashboardQuestionnaireView(.studyBundle(questionnaireName: "WHO5"))
+        case \.bodyMassIndexScore:
+            HealthDashboardQuestionnaireView(.dataEntry(.bodyMassIndex))
+        case \.bloodLipidsScore:
+            HealthDashboardQuestionnaireView(.dataEntry(.bloodLipids))
+        case \.bloodGlucoseScore:
+            HealthDashboardQuestionnaireView(.dataEntry(.bloodGlucose))
+        case \.bloodPressureScore:
+            HealthDashboardQuestionnaireView(.dataEntry(.bloodPressure))
         default:
-            NavigationStack {
-                switch keyPath {
-                case \.bodyMassIndexScore:
-                    SaveBMISampleView()
-                case \.bloodLipidsScore:
-                    SaveQuantitySampleView(sampleType: MHCQuantitySampleType.custom(.bloodLipids))
-                case \.bloodGlucoseScore:
-                    SaveBloodGlucoseSampleView()
-                case \.bloodPressureScore:
-                    SaveBloodPressureSampleView()
-                default:
-                    EmptyView()
-                }
-            }
+            EmptyView()
         }
     }
 }
 
 
 private struct HealthDashboardQuestionnaireView: View {
+    enum Source {
+        /// One of the study bundle's questionnaires, whose responses the server scores.
+        case studyBundle(questionnaireName: String)
+        /// A generated questionnaire, whose entered values the server extracts.
+        case dataEntry(DashboardEntryQuestionnaire.Kind)
+    }
+
     @Environment(MyHeartCountsStandard.self)
     private var standard
-    
+
     @Environment(StudyManager.self)
     private var studyManager
-    
+
+    @Environment(HealthKit.self)
+    private var healthKit
+
     @Environment(\.dismiss)
     private var dismiss
-    
+
     @Environment(\.locale)
     private var locale
-    
-    let questionnaireName: String
+
+    private let source: Source
     @State private var questionnaire: GroveQuestionnaire.Questionnaire?
+    @State private var dataEntryQuestionnaire: DashboardEntryQuestionnaire?
     @State private var loadErrorDescription: String?
-    
+
     var body: some View {
         Group {
             if let questionnaire {
                 QuestionnaireSheet(questionnaire) { result in
                     switch result {
                     case .completed(let responses):
-                        try await standard.add(responses, renderedIn: locale)
+                        try await submit(responses)
                     case .cancelled:
                         break
                     }
@@ -313,17 +323,67 @@ private struct HealthDashboardQuestionnaireView: View {
             loadQuestionnaire()
         }
     }
-    
+
+    init(_ source: Source) {
+        self.source = source
+    }
+
     private func loadQuestionnaire() {
-        guard let studyBundle = studyManager.studyEnrollments.first?.studyBundle,
-              let fhirQuestionnaire = studyBundle.questionnaire(named: questionnaireName) else {
-            loadErrorDescription = "The study does not contain this questionnaire."
+        switch source {
+        case .studyBundle(let questionnaireName):
+            guard let studyBundle = studyManager.studyEnrollments.first?.studyBundle,
+                  let fhirQuestionnaire = studyBundle.questionnaire(named: questionnaireName) else {
+                loadErrorDescription = "The study does not contain this questionnaire."
+                return
+            }
+            do {
+                questionnaire = try GroveQuestionnaire.Questionnaire(fhirQuestionnaire, clock: .live(in: .current))
+            } catch {
+                loadErrorDescription = error.localizedDescription
+            }
+        case .dataEntry(let kind):
+            let access = HealthWriteAccess(kind.healthKitTypes.map { healthKit.healthStore.authorizationStatus(for: $0) })
+            let dataEntryQuestionnaire = DashboardEntryQuestionnaire(kind, healthWriteAccess: access)
+            self.dataEntryQuestionnaire = dataEntryQuestionnaire
+            questionnaire = dataEntryQuestionnaire.questionnaire
+        }
+    }
+
+    private func submit(_ responses: QuestionnaireResponses) async throws {
+        guard let dataEntryQuestionnaire else {
+            try await standard.add(responses, renderedIn: locale)
             return
         }
+        // The response is what puts the entered values on the dashboard: the server extracts them.
+        let responseID = try await standard.add(responses, renderedIn: locale, countsAsCompletedQuestionnaire: false)
+        let samples = dataEntryQuestionnaire.healthKitSamples(from: responses, questionnaireResponseID: responseID)
+        guard !samples.isEmpty else {
+            return
+        }
+        // The response is already on its way to the server, so a failure here must not offer the participant to submit it again.
         do {
-            questionnaire = try GroveQuestionnaire.Questionnaire(fhirQuestionnaire, clock: .live(in: .current))
+            try await HealthDataEntry.healthKit(samples).save(
+                healthKitTypes: dataEntryQuestionnaire.kind.healthKitTypes.filter { type in
+                    samples.contains { $0.memberSampleTypes.contains(type) }
+                },
+                savingToHealthApp: dataEntryQuestionnaire.savesToHealthApp(responses),
+                healthKit: healthKit,
+                standard: standard
+            )
         } catch {
-            loadErrorDescription = error.localizedDescription
+            logger.error("Unable to save the dashboard entry's HealthKit samples: \(error)")
+        }
+    }
+}
+
+
+extension HKSample {
+    /// The sample types MHC needs write access to, to save this sample: a correlation's members' types, or the sample's own.
+    fileprivate var memberSampleTypes: [HKSampleType] {
+        if let correlation = self as? HKCorrelation {
+            correlation.objects.map(\.sampleType)
+        } else {
+            [sampleType]
         }
     }
 }
