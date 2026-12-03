@@ -52,6 +52,9 @@ struct DetailedHealthStatsView: View {
             .listRowInsets(.zero)
             .listRowBackground(Color.clear)
             recentValuesChart(recentValuesChartConfig)
+            if let entryKind = DashboardEntryQuestionnaire.Kind(keyPath) {
+                DashboardEntriesSection(entryKind)
+            }
             if showScoreExplainerSection {
                 scoreResultExplainer(for: scoreResult)
             }
