@@ -112,9 +112,9 @@ SPDX-License-Identifier: MIT
 
 ### Custom Quantity Samples
 - MHC supports data entry (via the dashboard entry questionnaires, see above) for quantity sample types not supported by HealthKit: LDL cholesterol and HbA1c
-  - The server extracts these values from the questionnaire responses and writes them as FHIR [Observation][R4Observation]s into firestore, as individual documents at `/users/{uid}/HealthObservations_{sampleTypeId}/{id}`, with the document id being the observation's id, which is derived from the response's id
-  - The Heart Risk questionnaire's LDL and HbA1c answers land in the same collections
-  - Builds before the dashboard entry questionnaires wrote these documents directly from the app
+  - The record of an entered value is the questionnaire response the app uploads; the server extracts the values from it into the stats documents (metrics `ldl-cholesterol` and `hba1c`), under the `questionnaire` source (see [User Data Statistics](#user-data-statistics))
+  - The Heart Risk questionnaire's LDL and HbA1c answers land there as well
+  - App versions up to 4.0.x wrote these values as FHIR [Observation][R4Observation]s into `/users/{uid}/HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement/` and `/users/{uid}/HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c/` themselves, and read them from there. The server mirrors these documents into the stats documents, under the `legacy-observation` source; existing documents get moved there by a one-time migration (see [Server-Written Data](#server-written-data)). No newer app version reads or writes these collections
 - For the HealthKit-supported types entered on the dashboard (blood pressure, blood glucose readings, weight, height, BMI), the server writes the entered values into the stats documents, under the `questionnaire` source (see [User Data Statistics](#user-data-statistics))
   - The app also saves them into HealthKit, unless it may not write the types or the participant chooses not to, from where they get collected and uploaded via the regular pipeline described below
   - These HealthKit samples carry the questionnaire response's id in the `MHCQuestionnaireResponseID` metadata key; the HealthKit stats writer skips samples with that key, so that each entered value appears in the stats documents once
@@ -420,7 +420,7 @@ SPDX-License-Identifier: MIT
 ### Dashboard Entry Deletion
 - The details of the blood pressure, blood glucose, BMI and LDL tiles list the participant's dashboard entries, read from their dashboard entry questionnaire responses (not from the stats documents)
   - entries made before the dashboard entry questionnaires aren't listed; those saved into the Health app can be deleted there
-- Deleting an entry sets its questionnaire response's `status` to `entered-in-error`; the response document stays, as the record of what the participant entered, and the server removes the stats entries and observations it extracted from it
+- Deleting an entry sets its questionnaire response's `status` to `entered-in-error`; the response document stays, as the record of what the participant entered, and the server removes the stats entries it extracted from it
 - The app also deletes the HealthKit samples it saved for the entry (those carrying the response's id in the `MHCQuestionnaireResponseID` metadata key; for blood pressure, the correlation and its members); these deletions then go through the regular deletions buffer
   - if the samples are already gone, or MHC may no longer write the types, the response is marked all the same
 
@@ -437,10 +437,14 @@ Not all data in the user's firestore tree is written by the app; the backend als
   - Diet (MEPA) score → `HealthObservations_MHCCustomSampleTypeDietMEPAScore`
   - Mental Well-Being (WHO-5) score → `HealthObservations_MHCCustomSampleTypeWHO5Score`
   - Nicotine Exposure score → `HealthObservations_MHCCustomSampleTypeNicotineExposure`
-  - LDL values parsed from the Heart Risk questionnaire → `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement`
-  - Values entered through the dashboard entry questionnaires → the stats documents' `questionnaire` source (blood pressure, blood glucose readings, weight, height, BMI), `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement` (LDL), and `HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c` (HbA1c). Handling a response again changes nothing, and deleting a response's document, or marking the response `entered-in-error`, removes what was extracted from it
   - I.e.: the score collections the dashboard reads (see below) are populated by the server, not by the app
   - Note: since the trigger runs on every write, re-writing a questionnaire response produces an additional score observation
+- Questionnaire value extraction: the same trigger extracts values into the stats documents' `questionnaire` source:
+  - Values entered through the dashboard entry questionnaires: blood pressure, blood glucose readings, HbA1c, weight, height, BMI, and LDL cholesterol
+  - LDL cholesterol and HbA1c answers of the Heart Risk questionnaire, dated when the response was authored
+  - Handling a response again changes nothing, re-writing it with other answers replaces its values, and deleting a response's document, or marking the response `entered-in-error`, removes what was extracted from it
+- Legacy LDL cholesterol and HbA1c observations: a cloud function triggers on every write to `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement` and `HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c` and mirrors the values app versions up to 4.0.x write there into the stats documents' `legacy-observation` source. Observations the server derived from a questionnaire response (earlier server versions wrote the Heart Risk answers there) are covered by the response's extraction instead. Deleting an observation keeps its stats entry
+  - A one-time migration script (`migrateLabValuesToStats` in the Firebase repo) moves the existing observations: it extracts every participant's Heart Risk and dashboard entry responses again, and mirrors the app-written observations. Once no supported app version reads these collections, the script also deletes the migrated observations
 - Nudge notifications: the backend plans nudges into `/users/{uid}/notificationBacklog`, delivers them via FCM, and archives each result (incl. delivery status) into `/users/{uid}/notificationHistory`
 - User document fields: some fields on `/users/{uid}` are exclusively server-managed and not backed by any account key in the app (e.g., `disabled`, `participantGroup`, `toBeDeleted`, `studyEnrollmentHistory`, `lastUploadDate`)
 - `/users/{uid}/documentSnapshots`: server-maintained version history of the user document (see Data Lifecycle above)
@@ -467,9 +471,9 @@ Not all data in the user's firestore tree is written by the app; the backend als
 | Mental Well Being         | HHD | `/users/{uid}/HealthObservations_MHCCustomSampleTypeWHO5Score/` |
 | Heart Rate                | HHD | Stats doc |
 | Blood Pressure            | HHD | Stats doc |
-| LDL cholesterol           | HHD | Individual samples (`/users/{uid}/HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement/`) |
+| LDL cholesterol           | HHD | Stats doc (`ldl-cholesterol`) |
 | Blood Glucose             | HHD | Stats docs (`blood-glucose`, `blood-glucose-hourly`) |
-| HbA1c                     | HHD | Individual samples (`/users/{uid}/HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c/`) |
+| HbA1c                     | HHD | Stats doc (`hba1c`) |
 | BMI                       | HHD | Stats doc |
 | Height                    | HHD | Stats doc |
 | Weight                    | HHD | Stats doc |
@@ -576,7 +580,7 @@ For example, this complete document at `/users/{uid}/stats/steps/months/2026-08`
 
 The `version` and `metric` fields describe the whole monthly document. The source map groups contributions within that document, and each array element is an individual entry with the fields defined below. Examples labeled as individual entries omit this outer wrapper.
 
-Source identifiers are strings. The current HealthKit writer uses `com.apple.HealthKit`. The server writes the values participants enter through the dashboard entry questionnaires under `questionnaire`, in the individual-sample entry shapes (blood glucose readings with `userEntered: true`), with timestamps in the participant's local UTC offset; the HealthKit writer skips the HealthKit samples the app saves for these entries. External source names such as `fitbit` in the examples are illustrative, not a claim that those integrations currently write stats documents. The source key identifies a contribution to the dataset, not necessarily a single physical device or an independent set of underlying observations.
+Source identifiers are strings. The current HealthKit writer uses `com.apple.HealthKit`. The server writes the values participants enter through the dashboard entry questionnaires under `questionnaire`, in the individual-sample entry shapes (blood glucose readings with `userEntered: true`), with timestamps in the participant's local UTC offset; the HealthKit writer skips the HealthKit samples the app saves for these entries. The Heart Risk questionnaire's LDL cholesterol and HbA1c answers go under `questionnaire` too (timestamped in UTC), and the LDL cholesterol and HbA1c values app versions up to 4.0.x uploaded themselves under `legacy-observation`. External source names such as `fitbit` in the examples are illustrative, not a claim that those integrations currently write stats documents. The source key identifies a contribution to the dataset, not necessarily a single physical device or an independent set of underlying observations.
 
 Storage preserves each source's contribution separately. A HealthKit refresh replaces only the `com.apple.HealthKit` array for that metric and month, preserving other sources. Confirmed deletions can clear that array; an empty read without deletion evidence does not erase existing data, and clearing a missing month does not create an empty document. Selection, gap filling, and compatible merging happen on reads; they do not rewrite the stored source arrays.
 
@@ -810,7 +814,7 @@ Example: blood pressure, at `/users/{uid}/stats/blood-pressure/months/2026-08`
 
 ### Metrics
 
-The iOS HealthKit calculator implements writes for every metric below, subject to available data and read authorization. The unit column gives the writer's serialized unit strings; display units may differ. `Cal` denotes kilocalories and `hr` denotes hours. Other producers can use the same contract, but this table does not establish that a backend integration currently writes these documents.
+The iOS HealthKit calculator implements writes for every metric below but LDL cholesterol and HbA1c, which HealthKit has no types for, subject to available data and read authorization. The unit column gives the writer's serialized unit strings; display units may differ. `Cal` denotes kilocalories and `hr` denotes hours. Other producers can use the same contract, but this table does not establish that a backend integration currently writes these documents.
 
 | Metric | ID | Collection | Entry shape | Stored unit |
 | :----- | :-- | :--------- | :---------- | :---------- |
@@ -830,9 +834,12 @@ The iOS HealthKit calculator implements writes for every metric below, subject t
 | Resting Heart Rate | `resting-heart-rate` | `samples` | Individual quantity | `count/min` |
 | Workouts | `workouts` | `samples` | Workout | `s` |
 | Electrocardiograms | `electrocardiograms` | `samples` | Electrocardiogram | `count` |
+| LDL Cholesterol | `ldl-cholesterol` | `samples` | Individual quantity | `mg/dL` |
+| HbA1c | `hba1c` | `samples` | Individual quantity | `%` |
 
 - Note: blood glucose is split across two metrics, because a metric's readers select either individual readings or time buckets. A reading is stored individually in `blood-glucose`, unless its source recorded more than 24 readings on some day of the month (i.e., a continuous glucose monitor); those readings are stored as hourly aggregates in `blood-glucose-hourly`, whose `avg` is the readings' arithmetic mean (and which therefore has no `average` field). Readings entered by hand or tagged with their meal time are always stored individually.
-- Note: the survey-derived scores (Diet, Mental Well Being, Nicotine Exposure) and the custom quantity samples (LDL cholesterol, HbA1c) deliberately do *not* get stats documents: they are single-source data that is already stored directly in firestore, in queryable per-sample collections, so the app can simply fetch them from there (in line with the rule above)
+- Note: only the server writes `ldl-cholesterol` and `hba1c`, under the `questionnaire` and `legacy-observation` sources (see [Server-Written Data](#server-written-data)). HbA1c is stored in NGSP percentage points (`6.5` for 6.5 %), not in HealthKit's 0...1 convention for `%`, and never in IFCC mmol/mol: the two scales are related by an offset (`mmol/mol = 10.929 × (% − 2.15)`), not a unit factor, so a reader converting `%` to mmol/mol must use that formula.
+- Note: the survey-derived scores (Diet, Mental Well Being, Nicotine Exposure) deliberately do *not* get stats documents (yet): they are single-source data that is already stored directly in firestore, in queryable per-sample collections, so the app can simply fetch them from there (in line with the rule above)
 
 
 

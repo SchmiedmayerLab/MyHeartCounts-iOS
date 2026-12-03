@@ -50,6 +50,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - US study: participants who joined the activity coaching trial can leave it and rejoin it in the account sheet, without leaving the study. The post-trial nudges toggle only shows while they take part in the trial.
 - Fixed an empty (black) screen on every launch after a logout that was cut short, for example by closing the app while it was logging out; the app now shows the onboarding again.
 - Heart Health dashboard: blood pressure, blood glucose, HbA1c, BMI and LDL are now entered through short questionnaires, like the diet, mental wellbeing and nicotine tiles. Entered values now appear on the dashboard also when they aren't saved to the Health app.
+- Heart Health dashboard: LDL and HbA1c values, including those from the Heart Risk questionnaire and those entered in earlier app versions, now come from the server's monthly health statistics, like the other measurements. A Heart Risk answer no longer shows up twice.
 - Heart Health dashboard: the blood pressure, blood glucose, BMI and LDL details now list the entered values. Deleting one (swipe left) removes it from the dashboard and the Health app, e.g. to fix a mistyped value.
 
 
