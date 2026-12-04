@@ -84,13 +84,14 @@ struct MHCFirestoreQuery<Element: Sendable>: DynamicProperty {
     init(
         _: Element.Type = Element.self,
         collection: Collection,
+        filter: Filter? = nil,
         decoder: some ValueTransformer<QueryDocumentSnapshot, Element>,
         sort: [any SortComparator<Element>] = [],
         limit: Int? = nil
     ) {
         self.init(
             collection: collection,
-            preDecodeFilter: nil,
+            preDecodeFilter: filter,
             preDecodeSort: [],
             preDecodeLimit: nil,
             decoder: decoder,

@@ -43,7 +43,9 @@ struct HeartHealthDashboard: View {
         Form {
             healthDashboard
         }
-        .sheet(item: $scoreResultToExplain) { descriptor in
+        // adaptive: deleting an entry (`DashboardEntriesSection`) presents a confirmation dialog, whose teardown re-hosts the sheet
+        // on iOS 26.5 (see `OSQuirks.firstLevelSheetRehosting`)
+        .adaptiveSheet(item: $scoreResultToExplain) { descriptor in
             NavigationStack {
                 DetailedHealthStatsView(descriptor.keyPath)
                     .toolbar {
@@ -53,7 +55,7 @@ struct HeartHealthDashboard: View {
                     }
             }
         }
-        .sheet(isPresented: $isPresentingScoreSheet) {
+        .adaptiveSheet(isPresented: $isPresentingScoreSheet) {
             NavigationStack {
                 HeartHealthScoreSheet(
                     score: cvhScore,
