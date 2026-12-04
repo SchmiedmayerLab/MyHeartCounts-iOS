@@ -183,7 +183,7 @@ struct ParticipationStatsTests {
     private func sample(_ metric: HealthStatsMetric, value: Double, start: Double, end: Double) -> QuantitySample {
         QuantitySample(
             id: UUID(),
-            sampleType: .healthKit(metric.sampleType),
+            sampleType: metric.sampleType,
             unit: metric.sampleType.canonicalUnit,
             value: value,
             startDate: date(start),

@@ -333,6 +333,10 @@ extension HealthKitStatsCalculator {
         static let bloodGlucoseHourly = Self("blood-glucose-hourly")
         static let workouts = Self("workouts")
         static let electrocardiograms = Self("electrocardiograms")
+        /// LDL cholesterol, in mg/dL. Only the server writes these, from questionnaire responses (and from what app versions up to 4.0.x uploaded).
+        static let ldlCholesterol = Self("ldl-cholesterol")
+        /// HbA1c, in NGSP percentage points. Only the server writes these, from questionnaire responses (and from what app versions up to 4.0.x uploaded).
+        static let hbA1c = Self("hba1c")
         
         let rawValue: String
     }

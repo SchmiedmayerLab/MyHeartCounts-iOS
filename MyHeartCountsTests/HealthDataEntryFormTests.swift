@@ -61,25 +61,4 @@ struct HealthDataEntryFormTests {
             #expect(uploaded == [sample])
         }
     }
-
-    @Test
-    func customEntryIsAlwaysUploaded() {
-        let sample = QuantitySample(
-            id: UUID(),
-            sampleType: .custom(.hbA1c),
-            unit: .percent(),
-            value: 5.4,
-            date: .now
-        )
-        for access in [HealthWriteAccess.allowed, .notAskedYet, .denied] {
-            for savingToHealthApp in [true, false] {
-                let destination = HealthDataEntry.custom(sample).destination(given: access, savingToHealthApp: savingToHealthApp)
-                guard case .customSampleUpload(let uploaded) = destination else {
-                    Issue.record("with access \(access), the custom sample isn't uploaded")
-                    continue
-                }
-                #expect(uploaded.id == sample.id)
-            }
-        }
-    }
 }

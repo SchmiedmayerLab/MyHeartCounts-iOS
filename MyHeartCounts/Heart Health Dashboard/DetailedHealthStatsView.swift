@@ -63,7 +63,7 @@ struct DetailedHealthStatsView: View {
                     document: document
                 )
             }
-            if debugModeEnabled, case let .custom(sampleType) = sampleType {
+            if debugModeEnabled, case let .custom(sampleType) = sampleType, HealthStatsMetric(sampleType) == nil {
                 Section("Debug") {
                     NavigationLink("All Samples") {
                         BrowseFirestoreSamplesView(sampleType: sampleType)
@@ -122,7 +122,7 @@ struct DetailedHealthStatsView: View {
         case .enabled(let timeRange):
             let dataSource: DefaultHealthDashboardTile.DataSource = switch sampleType {
             case .healthKit(let proxy): .healthKit(proxy)
-            case .custom(let sampleType): .firebase(sampleType)
+            case .custom(let sampleType): .custom(sampleType)
             }
             // Note: we're creating a chart config here, but depending on the specific sample type it might end up getting discarded
             // (eg: if the sample type is sleepAnalyis, in which case it's not something we display via the normal chart)
@@ -138,7 +138,7 @@ struct DetailedHealthStatsView: View {
             if keyPath == \.bloodGlucoseScore {
                 // the blood glucose component also covers HbA1c values, which have their own unit, and therefore their own chart.
                 chartSection(
-                    dataSource: .firebase(.hbA1c),
+                    dataSource: .custom(.hbA1c),
                     chartConfig: .init(chartType: .line(), defaultAggregationIntervalFor: timeRange),
                     timeRange: timeRange
                 )

@@ -391,11 +391,15 @@ private struct ShownForScotland<Content: View>: View {
 private struct BodyMeasurementRow: DemographicsComponent {
     @MainActor
     struct BodyMeasurementDescriptor: Equatable {
-        static var height: Self { Self(sampleType: .healthKit(.height), fieldKeyPath: \.height) }
-        static var weight: Self { Self(sampleType: .healthKit(.bodyMass), fieldKeyPath: \.weight) }
+        static var height: Self { Self(healthKitSampleType: .height, fieldKeyPath: \.height) }
+        static var weight: Self { Self(healthKitSampleType: .bodyMass, fieldKeyPath: \.weight) }
         
-        nonisolated let sampleType: MHCQuantitySampleType
+        nonisolated let healthKitSampleType: SampleType<HKQuantitySample>
         let fieldKeyPath: ReferenceWritableKeyPath<DemographicsData, DemographicsData.Field<HKQuantity>>
+        
+        nonisolated var sampleType: MHCQuantitySampleType {
+            .healthKit(healthKitSampleType)
+        }
     }
     
     struct View: SwiftUI.View {
@@ -424,7 +428,7 @@ private struct BodyMeasurementRow: DemographicsComponent {
             }
             .sheet(isPresented: $isShowingDataEntry) {
                 NavigationStack {
-                    SaveQuantitySampleView(sampleType: sampleType, isDefaultSaveAllowedToFail: true) { sample in
+                    SaveQuantitySampleView(sampleType: descriptor.healthKitSampleType, isDefaultSaveAllowedToFail: true) { sample in
                         data[descriptor.fieldKeyPath] = sample.hkQuantity()
                     }
                 }
