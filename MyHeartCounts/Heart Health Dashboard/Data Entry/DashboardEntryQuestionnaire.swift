@@ -275,53 +275,6 @@ extension DashboardEntryQuestionnaire {
         static let ldl = "ldl"
     }
 
-    /// What the participant enters on the blood glucose tile.
-    enum GlucoseKind: String, QuestionnaireOption {
-        case reading
-        case hbA1c = "hba1c"
-
-        var title: String {
-            switch self {
-            case .reading: String(localized: "Blood Glucose Reading")
-            case .hbA1c: String(localized: "HbA1c")
-            }
-        }
-        
-        fileprivate var explanation: String {
-            switch self {
-            case .reading: String(localized: "A single measurement, for example from a finger-prick test or a lab test.")
-            case .hbA1c: String(localized: "Your average blood glucose over the past 2–3 months, from a lab test.")
-            }
-        }
-    }
-
-    /// When a blood glucose reading was taken, relative to a meal. The codes are those of the stats documents' `mealTime`.
-    enum MealTime: String, QuestionnaireOption {
-        case beforeMeal
-        case afterMeal
-
-        var title: String {
-            switch self {
-            case .beforeMeal: String(localized: "Before Meal")
-            case .afterMeal: String(localized: "After Meal")
-            }
-        }
-    }
-
-    /// How the participant enters their BMI.
-    enum BMIInputMode: String, QuestionnaireOption {
-        case weightAndHeight
-        case bodyMassIndex = "bmi"
-
-        var title: String {
-            switch self {
-            case .weightAndHeight: String(localized: "Weight and Height")
-            case .bodyMassIndex: String(localized: "Body Mass Index")
-            }
-        }
-    }
-
-
     /// All questions of the dashboard entry questionnaires; each questionnaire asks some of them.
     private struct Questions {
         /// The UCUM codes of the units ``ucumCode(for:)`` doesn't spell like HealthKit.
