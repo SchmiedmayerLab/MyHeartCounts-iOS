@@ -17,13 +17,16 @@ import Testing
 
 @Suite
 struct DashboardEntryQuestionnaireTests {
-    private static let writeAccesses: [([HKSampleType]) -> HealthWriteAccess] = [
-        { _ in .allowed },
-        { _ in .denied },
-        { _ in .notAskedYet },
-        // the BMI questionnaire's split case: MHC may save a directly entered BMI, but not weight and height
-        { $0 == [SampleType.bodyMassIndex.hkSampleType] ? .allowed : .denied }
-    ]
+    // computed, as stored closures aren't concurrency-safe
+    private static var writeAccesses: [([HKSampleType]) -> HealthWriteAccess] {
+        [
+            { _ in .allowed },
+            { _ in .denied },
+            { _ in .notAskedYet },
+            // the BMI questionnaire's split case: MHC may save a directly entered BMI, but not weight and height
+            { $0 == [SampleType.bodyMassIndex.hkSampleType] ? .allowed : .denied }
+        ]
+    }
 
     /// Every questionnaire the dashboard can present exports to FHIR, which uploading its responses requires
     /// (e.g., every choice option needs a code system).
