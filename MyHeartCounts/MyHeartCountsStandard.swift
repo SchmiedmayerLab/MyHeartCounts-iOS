@@ -325,7 +325,8 @@ extension MyHeartCountsStandard {
         case .explicitUserLogoutEvent:
             await finishExplicitLogout()
         case .onLaunchCleanupBcNoUser:
-            break
+            // There's no account sheet up during launch, so unlike `finishExplicitLogout()` this doesn't need to wait.
+            DeferredConfigLoading.resetOnboardingIfNotEnrolled()
         }
         guard !cleanupFailed else {
             throw PendingAccountDataCleanupError.failed
