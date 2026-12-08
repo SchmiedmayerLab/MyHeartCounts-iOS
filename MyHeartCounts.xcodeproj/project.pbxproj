@@ -1083,7 +1083,7 @@
 			repositoryURL = "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git";
 			requirement = {
 				kind = revision;
-				revision = 9a9abf75f426c019a3a3b238147a6f15731f3cdc;
+				revision = 1010300b9deb46793cadf51dbec49b77414523b9;
 			};
 		};
 		8076696C2D772C07001B980B /* XCRemoteSwiftPackageReference "swift-algorithms" */ = {
