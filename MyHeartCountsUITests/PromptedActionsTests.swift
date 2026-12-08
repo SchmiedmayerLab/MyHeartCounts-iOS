@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import MHCStudyDefinition
 import MyHeartCountsShared
 import XCTest
 import XCTestExtensions
