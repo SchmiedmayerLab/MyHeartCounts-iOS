@@ -28,9 +28,6 @@ struct UKPostcodeTextField: View {
     @Binding private var value: String
     @State private var rawText: String
 
-    @Debounce(.seconds(0.5)) private var debounce // swiftlint:disable:this attributes
-    @ValidationState private var validation
-
     var body: some View {
         VerifiableTextField(text: $rawText, type: .text) {
             Text("Postcode")
@@ -39,19 +36,30 @@ struct UKPostcodeTextField: View {
         .textInputAutocapitalization(.characters)
         .autocorrectionDisabled()
         .validate(input: rawText, rules: [.ukPostcode])
-        .receiveValidation(in: $validation)
-        .onChange(of: validation) { _, validation in
-            if validation.allInputValid {
-                debounce {
-                    value = UKPostcode.normalized(rawText) ?? ""
-                }
+        .onChange(of: rawText) { _, newText in
+            // We check the text itself, not the validation engine's result: the engine debounces its result,
+            // and its arrival doesn't update this view. Invalid text keeps the last saved postcode.
+            if let newValue = Self.parse(newText), newValue != value {
+                value = newValue
             }
         }
+        .onChange(of: value) { _, newValue in
+            // The value also changes from outside the field, e.g. when the form loads the saved demographics.
+            if Self.parse(rawText) != newValue {
+                rawText = newValue
+            }
+        }
+        .accessibilityIdentifier("Demographics:Postcode")
     }
 
     init(value: Binding<String>) {
         _value = value
         _rawText = .init(initialValue: value.wrappedValue)
+    }
+
+    /// The value the text stands for, or `nil` if the text isn't a valid postcode.
+    private static func parse(_ text: String) -> String? {
+        text.isEmpty ? "" : UKPostcode.normalized(text)
     }
 }
 
