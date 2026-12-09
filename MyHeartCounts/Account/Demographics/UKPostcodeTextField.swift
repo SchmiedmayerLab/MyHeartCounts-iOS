@@ -47,6 +47,13 @@ struct UKPostcodeTextField: View {
                 }
             }
         }
+        .onChange(of: value) { _, newValue in
+            // The value also changes from outside the field: the form loads the saved demographics when it appears,
+            // which can be after it created this field.
+            if (UKPostcode.normalized(rawText) ?? "") != newValue {
+                rawText = newValue
+            }
+        }
         .accessibilityIdentifier("Demographics:Postcode")
     }
 
