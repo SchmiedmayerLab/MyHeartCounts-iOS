@@ -18,6 +18,7 @@ import GroveHealthKitBulkExport
 import GroveLocalStorage
 import GroveStudy
 import struct GroveViews.AnyLocalizedError
+import MHCStudyDefinition
 import MyHeartCountsShared
 import OSLog
 
