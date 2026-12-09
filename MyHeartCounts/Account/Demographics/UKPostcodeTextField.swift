@@ -41,7 +41,9 @@ struct UKPostcodeTextField: View {
         .validate(input: rawText, rules: [.ukPostcode])
         .receiveValidation(in: $validation)
         .onChange(of: validation) { _, validation in
-            if validation.allInputValid {
+            // Empty text clears the postcode. Grove reports it as valid only once the engine has run,
+            // so we don't wait for that, as for the NHS/CHI number.
+            if rawText.isEmpty || validation.allInputValid {
                 debounce {
                     value = UKPostcode.normalized(rawText) ?? ""
                 }
