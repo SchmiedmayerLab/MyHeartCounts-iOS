@@ -42,8 +42,19 @@ struct HealthServiceNumberTextField<Number: HealthServiceNumber>: View {
                 debounce {
                     value = Number(unchecked: rawText)
                 }
+            } else {
+                // The pending save reads the text when it runs, which would then be this invalid text.
+                debounce.cancel()
             }
         }
+        .onChange(of: value) { _, newValue in
+            // The value also changes from outside the field: the form loads the saved demographics when it appears,
+            // which can be after it created this field.
+            if Number(unchecked: rawText) != newValue {
+                rawText = newValue.stringValue
+            }
+        }
+        .accessibilityIdentifier("Demographics:\(Number.self)")
     }
 
     init(value: Binding<Number>) {

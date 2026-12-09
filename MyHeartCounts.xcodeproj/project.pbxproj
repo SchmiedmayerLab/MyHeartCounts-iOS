@@ -1083,7 +1083,7 @@
 			repositoryURL = "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git";
 			requirement = {
 				kind = revision;
-				revision = 9a9abf75f426c019a3a3b238147a6f15731f3cdc;
+				revision = 177c49bc753a7337d7e94af5c7b65d6073afd182;
 			};
 		};
 		8076696C2D772C07001B980B /* XCRemoteSwiftPackageReference "swift-algorithms" */ = {
@@ -1131,7 +1131,7 @@
 			repositoryURL = "https://github.com/SchmiedmayerLab/Grove.git";
 			requirement = {
 				kind = exactVersion;
-				version = "0.3.0-beta.18";
+				version = "0.3.0-beta.19";
 			};
 			traits = (
 				Textual,

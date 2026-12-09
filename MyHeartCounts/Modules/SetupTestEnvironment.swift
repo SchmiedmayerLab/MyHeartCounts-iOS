@@ -18,6 +18,7 @@ import GroveHealthKitBulkExport
 import GroveLocalStorage
 import GroveStudy
 import struct GroveViews.AnyLocalizedError
+import MHCStudyDefinition
 import MyHeartCountsShared
 import OSLog
 
@@ -168,6 +169,12 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
         }
         // The active Firebase selection is in memory and survives this preference reset.
         LocalPreferencesStore.standard.removeAllEntries(in: .app)
+        // Its study variant may still be the previous launch's, though: the early reset leaves the Firebase session in
+        // the keychain, so the previous launch's account gets restored before the logout above, and its `.didAssociate`
+        // event selects that account's study variant for this process (`MyHeartCountsStandard.synchronizeStudyVariant(for:)`).
+        // Without going back to the variant a new install starts with, a Stanford test that follows an Imperial one
+        // would sign up and enroll as an Imperial participant.
+        try DeferredConfigLoading.setCurrentStudyVariant(FeatureFlags.forcedStudyVariant ?? .stanford)
         switch config.loginAndEnroll {
         case .skip:
             break
