@@ -173,6 +173,11 @@ final class PromptedActionsTests: MHCTestCase, @unchecked Sendable {
         scrollToField(postcodeField)
         postcodeField.tap()
         postcodeField.typeText("sw1a1aa")
+        // the keyboard covers the NHS number field, and the form doesn't scroll it into view while the keyboard is up
+        let hideKeyboardButton = app.buttons["Hide Keyboard"]
+        XCTAssert(hideKeyboardButton.waitForExistence(timeout: 2))
+        hideKeyboardButton.tap()
+        XCTAssert(app.keyboards.element.waitForNonExistence(timeout: 2))
         scrollToField(nhsNumberField)
         nhsNumberField.tap()
         nhsNumberField.typeText("9434765919")
