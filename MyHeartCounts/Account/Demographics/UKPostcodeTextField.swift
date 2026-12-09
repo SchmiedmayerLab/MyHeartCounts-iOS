@@ -45,6 +45,9 @@ struct UKPostcodeTextField: View {
                 debounce {
                     value = UKPostcode.normalized(rawText) ?? ""
                 }
+            } else {
+                // The pending save reads the text when it runs, which would then be this invalid text.
+                debounce.cancel()
             }
         }
         .onChange(of: value) { _, newValue in
