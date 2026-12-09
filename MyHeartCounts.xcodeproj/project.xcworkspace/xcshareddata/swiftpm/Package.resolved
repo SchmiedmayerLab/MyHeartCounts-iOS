@@ -1,5 +1,5 @@
 {
-  "originHash" : "a10a3425e364a19330b9524826b13e91e8beea38012c54ebb3166478a5b6c4df",
+  "originHash" : "26669e3d406a314741532d8227f942aa2a10956f20098239ce6f4a8d505b9d50",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -141,7 +141,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git",
       "state" : {
-        "revision" : "9a9abf75f426c019a3a3b238147a6f15731f3cdc"
+        "revision" : "177c49bc753a7337d7e94af5c7b65d6073afd182"
       }
     },
     {

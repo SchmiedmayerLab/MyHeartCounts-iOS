@@ -49,6 +49,9 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - UK study: participants who agreed to the eCoach can turn its messages (notifications and the message on the home tab) off and on again in the account sheet, without leaving the study.
 - US study: participants who joined the activity coaching trial can leave it and rejoin it in the account sheet, without leaving the study. The post-trial nudges toggle only shows while they take part in the trial.
 - Fixed an empty (black) screen on every launch after a logout that was cut short, for example by closing the app while it was logging out; the app now shows the onboarding again.
+- UK study: the withdrawal form uses Imperial's updated withdrawal statement, and the consent and Participant Information Sheet end with their document version.
+- UK study: the mental wellbeing tile lists where to get urgent help for mental health (NHS 111, Samaritans, NHS Talking Therapies, a GP).
+- Disease QOL survey: the two "Select all that apply" questions now accept more than one answer.
 
 
 ## 4.0.7 (2026-08-08)
