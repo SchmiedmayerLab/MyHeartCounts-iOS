@@ -1130,8 +1130,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SchmiedmayerLab/Grove.git";
 			requirement = {
-				kind = exactVersion;
-				version = "0.3.0-beta.19";
+				kind = revision;
+				revision = a68ecbeff89a167882a6c085cf763dd1b823085d;
 			};
 			traits = (
 				Textual,
