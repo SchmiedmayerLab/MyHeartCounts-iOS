@@ -33,10 +33,6 @@ struct UnsavedHealthKitSample: HealthObservation {
         sample.sampleType.identifier
     }
 
-    var sampleTimeRange: Range<Date>? {
-        sample.sampleTimeRange
-    }
-
     /// - parameter sample: A sample MHC created and didn't save into HealthKit.
     init(_ sample: HKSample) {
         self.sample = sample

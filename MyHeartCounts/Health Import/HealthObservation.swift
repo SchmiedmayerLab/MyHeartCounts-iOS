@@ -20,8 +20,6 @@ import MyHeartCountsShared
 protocol HealthObservation: Sendable { // might want to rename this (@lukas); the resulting ResourceProxy is not necessarily an Observation...)
     var id: UUID { get }
     var sampleTypeIdentifier: String { get }
-    /// The time span the observation covers, which an upload archive's batch info sums up; `nil` if the observation states none.
-    var sampleTimeRange: Swift::Range<Date>? { get }
 
     /// Converts `batch`, calling `receive` with each entry as soon as it is produced.
     ///
@@ -64,6 +62,9 @@ enum PreparedHealthObservationFHIRPayload {
         let content: Content
         let sourceID: UUID
         let sourceTypeIdentifier: String
+        /// The time span the entry's sample covers, which its upload archive's batch info sums up; `nil` for a resource
+        /// the app modelled itself.
+        var sampleTimeRange: Swift::Range<Date>?
 
         /// The entry's exchange record.
         ///
@@ -106,7 +107,8 @@ extension HKSample: HealthObservation {
         sampleType.identifier
     }
 
-    var sampleTimeRange: Swift::Range<Date>? {
+    /// The time span the sample covers.
+    var sampleTimeRange: Swift::Range<Date> {
         Swift::min(startDate, endDate)..<Swift::max(startDate, endDate)
     }
     
@@ -139,25 +141,7 @@ extension TimedWalkingTestResult: SelfModelledHealthObservation {
 
 // MARK: Conversion
 
-extension Collection where Element: HealthObservation {
-    /// The time span each observation covers (``HealthObservation/sampleTimeRange``), by its ``HealthObservation/id``; an
-    /// observation that states none is left out.
-    var timeRangesByID: [UUID: Swift::Range<Date>] {
-        var timeRanges: [UUID: Swift::Range<Date>] = [:]
-        for observation in self {
-            timeRanges[observation.id] = observation.sampleTimeRange
-        }
-        return timeRanges
-    }
-}
-
-
 extension SelfModelledHealthObservation {
-    /// None: the resource the app models leaves as itself, never in an upload archive.
-    var sampleTimeRange: Swift::Range<Date>? {
-        nil
-    }
-
     static func export(
         _ batch: some Collection<Self>,
         at instant: Date,
@@ -279,10 +263,11 @@ extension HealthKitFHIRExporter {
     /// The on-device memory check confirms the value.
     static let voltageBudget = 8 * 15_360
 
-    /// Hands a record's entry to `receive`, or returns the refusal; a refusal is logged without the sample's HealthKit
-    /// UUID, which must not propagate into logs.
+    /// Hands a record's entry to `receive`, with the time span `timeRange` of its sample, or returns the refusal; a refusal
+    /// is logged without the sample's HealthKit UUID, which must not propagate into logs.
     private static func deliver(
         _ export: Export,
+        timeRange: Swift::Range<Date>?,
         to receive: (PreparedHealthObservationFHIRPayload.Entry) throws -> Void
     ) throws -> PreparedHealthObservationFHIRPayload.Refusal? {
         switch export.outcome {
@@ -290,7 +275,8 @@ extension HealthKitFHIRExporter {
             try receive(PreparedHealthObservationFHIRPayload.Entry(
                 content: .record(record),
                 sourceID: export.source.uuid,
-                sourceTypeIdentifier: export.source.typeIdentifier
+                sourceTypeIdentifier: export.source.typeIdentifier,
+                sampleTimeRange: timeRange
             ))
             return nil
         case .refused(let reason):
@@ -317,6 +303,8 @@ extension HealthKitFHIRExporter {
         var warnings = WarningReport()
         var pending: [Record] = []
         var pendingVoltageMeasurements = 0
+        // Every sample a pending record exports, an ECG's correlated symptoms included, by its UUID.
+        var timeRanges: [UUID: Swift::Range<Date>] = [:]
         func flush() async throws {
             guard !pending.isEmpty else {
                 return
@@ -324,11 +312,12 @@ extension HealthKitFHIRExporter {
             try await export(records: pending, at: instant) { export in
                 try Swift::Task.checkCancellation()
                 warnings.add(export)
-                if let refusal = try Self.deliver(export, to: receive) {
+                if let refusal = try Self.deliver(export, timeRange: timeRanges[export.source.uuid], to: receive) {
                     refusals.append(refusal)
                 }
             }
             pending.removeAll(keepingCapacity: true)
+            timeRanges.removeAll(keepingCapacity: true)
             pendingVoltageMeasurements = 0
         }
         for sample in samples {
@@ -338,7 +327,14 @@ extension HealthKitFHIRExporter {
             if voltageMeasurements > 0, pendingVoltageMeasurements + voltageMeasurements > Self.voltageBudget {
                 try await flush()
             }
-            pending.append(try await recordProvider.record(for: sample))
+            let record = try await recordProvider.record(for: sample)
+            timeRanges[sample.uuid] = sample.sampleTimeRange
+            if case let .electrocardiogram(_, voltages: _, symptoms: symptoms) = record {
+                for symptom in symptoms {
+                    timeRanges[symptom.uuid] = symptom.sampleTimeRange
+                }
+            }
+            pending.append(record)
             pendingVoltageMeasurements += voltageMeasurements
         }
         try await flush()

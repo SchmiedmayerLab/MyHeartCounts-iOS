@@ -106,7 +106,6 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
         stage: (URL) async throws -> Void,
         stageUnreadable: (URL) async throws -> Void
     ) async throws -> HealthKitBatchExport {
-        let timeRanges = samples.timeRangesByID
         // Potential memory hotspot: this buffers all exchange records for a time window before packing them.
         // If memory pressure becomes an issue, investigate streaming encoding/compression while keeping large upload files.
         var records: [HealthUploadBatch.ArchivedRecord] = []
@@ -115,7 +114,7 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
             at: conversionInstant,
             recordProvider: .healthKit(healthKit)
         ) { entry in
-            records.append(HealthUploadBatch.ArchivedRecord(record: try entry.exchangeRecord(), timeRange: timeRanges[entry.sourceID]))
+            records.append(HealthUploadBatch.ArchivedRecord(record: try entry.exchangeRecord(), timeRange: entry.sampleTimeRange))
         }
         try await HealthUploadBatch.stageArchives(
             records,

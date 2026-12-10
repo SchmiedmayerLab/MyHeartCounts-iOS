@@ -111,7 +111,6 @@ enum ClinicalRecordAttachments {
     ) async throws -> HealthKitBatchExport {
         var export = HealthKitBatchExport.empty
         try await HealthUploadBatch.withTemporaryDirectory { attachmentDirectory in
-            let timeRanges = samples.timeRangesByID
             var records: [HealthUploadBatch.ArchivedRecord] = []
             export = try await exporter.exportBatch(
                 samples,
@@ -121,7 +120,7 @@ enum ClinicalRecordAttachments {
                 records.append(HealthUploadBatch.ArchivedRecord(
                     record: try entry.exchangeRecord(),
                     recordings: try recordings(of: entry.sourceID, in: attachmentDirectory),
-                    timeRange: timeRanges[entry.sourceID]
+                    timeRange: entry.sampleTimeRange
                 ))
             }
             try await HealthUploadBatch.stageArchives(

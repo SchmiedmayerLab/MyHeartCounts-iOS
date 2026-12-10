@@ -309,7 +309,6 @@ extension MyHeartCountsStandard {
             try destination.validateCurrentAccount()
             // Only HealthKit samples build the exporter, and with it read the identity secret and the app facts.
             let exporter = dependencies.exporter
-            let timeRanges = observations.timeRangesByID
             var records: [HealthUploadBatch.ArchivedRecord] = []
             _ = try await Observations.Element.export(
                 consume observations,
@@ -319,7 +318,7 @@ extension MyHeartCountsStandard {
             ) { entry in
                 records.append(HealthUploadBatch.ArchivedRecord(
                     record: try entry.exchangeRecord(),
-                    timeRange: timeRanges[entry.sourceID]
+                    timeRange: entry.sampleTimeRange
                 ))
             }
             guard !records.isEmpty else {
