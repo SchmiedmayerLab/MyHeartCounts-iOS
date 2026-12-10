@@ -13,22 +13,26 @@ import MyHeartCountsShared
 
 
 extension HealthUploadBatch {
-    /// One record fresh from the exporter, with the recordings its documents reference by their path in its archive.
+    /// One record, with what its upload archive carries and sums up beside its Bundle.
     struct ArchivedRecord {
         let record: ExchangeRecord
         /// The files the record's documents reference, which its archive carries beside its Bundle.
-        let recordings: [UploadBatchArchive.Recording]
-        /// The time span the record's sample covers, which the archive's batch info sums up.
-        let timeRange: Range<Date>
+        var recordings: [UploadBatchArchive.Recording] = []
+        /// The time span the record's sample covers, which the archive's batch info sums up; `nil` if it isn't known, as
+        /// for a retraction.
+        let timeRange: Range<Date>?
     }
 
-    /// Packs records fresh from the exporter as ``stage(_:sampleType:packedAt:recordsPerPass:makeBundle:stage:stageUnreadable:)``
-    /// does, but hands each Bundle to `stage` as an ``UploadBatchArchive``: the Bundle in `bundle.json`, and every recording
-    /// its records reference under `documents/`, at the path the records state.
+    /// Packs records fresh from the exporter and hands each Bundle to `stage` as an ``UploadBatchArchive``: the Bundle in
+    /// `bundle.json`, and every recording its records reference, at the path the records state. One Bundle, unless the
+    /// batch is past the packer's caps.
     ///
     /// An archive carries only the recordings of the records its Bundle holds. A record no one-record Bundle can carry
-    /// leaves through `stageUnreadable`: alone as its compressed bytes, or, with recordings, as an archive of its own, so
-    /// that none of its files is left behind.
+    /// costs only itself, and the batch still completes: it leaves through `stageUnreadable`, alone as its compressed bytes,
+    /// or, with recordings, as an archive of its own, so that none of its files is left behind.
+    ///
+    /// A batch has no size limit, and a parsed Bundle costs several times its bytes, so the records are packed and staged
+    /// `recordsPerPass` at a time, by default the packer's record cap. Only one pass's Bundles are alive at once.
     ///
     /// - throws: ``PackingError/recordsOfAnotherSubject(count:)`` when one exporter's records name several subjects; the
     ///     batch then stays unacknowledged.
@@ -54,19 +58,7 @@ extension HealthUploadBatch {
                 throw PackingError.recordsOfAnotherSubject(count: packed.otherSubject.count)
             }
             for bundle in packed.bundles {
-                // A Bundle states each record once; a record the packer took as a duplicate shares its Provenance.
-                let provenances = Set(bundle.provenanceFullURLs)
-                let members = entries
-                    .map(\.archived)
-                    .filter { provenances.contains($0.record.version.fullURL) }
-                    .uniqued(on: \.record.version.fullURL)
-                try await stageArchive(
-                    bundle: bundle.json,
-                    holding: Array(members),
-                    sampleType: sampleType,
-                    filename: filename(typePrefix: sampleType, provenanceFullURLs: bundle.provenanceFullURLs, fileExtension: "zip"),
-                    through: stage
-                )
+                try await stageArchive(bundle, of: entries.map(\.archived), sampleType: sampleType, through: stage)
             }
             let failedAlone = Set(packed.failedAlone)
             for entry in entries where failedAlone.contains(entry.rowID) {
@@ -89,6 +81,30 @@ extension HealthUploadBatch {
                 }
             }
         }
+    }
+
+    /// Writes `bundle` as an ``UploadBatchArchive`` with the recordings of the records it holds, and hands it to `stage`
+    /// under the name its Provenances give it.
+    ///
+    /// - parameter records: Every record the Bundle holds, and possibly others, which the archive leaves out.
+    static func stageArchive(
+        _ bundle: ExchangeGraph,
+        of records: some Sequence<ArchivedRecord>,
+        sampleType: String,
+        through stage: (URL) async throws -> Void
+    ) async throws {
+        // A Bundle states each record once; a record the packer took as a duplicate shares its Provenance.
+        let provenances = Set(bundle.provenanceFullURLs)
+        let members = records
+            .filter { provenances.contains($0.record.version.fullURL) }
+            .uniqued(on: \.record.version.fullURL)
+        try await stageArchive(
+            bundle: bundle.json,
+            holding: Array(members),
+            sampleType: sampleType,
+            filename: filename(typePrefix: sampleType, provenanceFullURLs: bundle.provenanceFullURLs, fileExtension: "zip"),
+            through: stage
+        )
     }
 
     /// Writes the archive of `bundle` and the recordings of `records`, and hands it to `stage` under `filename`.

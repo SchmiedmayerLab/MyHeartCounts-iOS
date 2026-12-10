@@ -12,13 +12,14 @@ import GroveFoundation
 import GroveHealthKit
 import GroveHealthKitBulkExport
 import GroveHealthKitFHIR
+import HealthKit
 
 
 /// Exports each bulk batch in as few exporter calls as ``HealthKitFHIRExporter/voltageBudget`` allows, packs its records
-/// into one Bundle, and stages it as the batch's upload file.
+/// into one Bundle, and stages it as the batch's ``UploadBatchArchive``.
 ///
-/// A batch past the packer's caps becomes several Bundles, each staged as a file of its own. A record no Bundle can carry
-/// costs only itself: it is staged alone, as an `unreadable_` object.
+/// A batch past the packer's caps becomes several Bundles, each staged as an archive of its own. A record no Bundle can
+/// carry costs only itself: it is staged alone, as an `unreadable_` object.
 ///
 /// Everything it reaches beyond the samples is injected, so tests run ``process(_:of:)`` themselves, without a signed-in
 /// account, Firebase or the app's exporter holder.
@@ -29,7 +30,7 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
     private let healthKit: HealthKit
     /// Supplies the exporter of one batch, fenced to `accountDataGeneration`.
     private let exporter: @Sendable (_ accountDataGeneration: Int) async throws -> HealthKitFHIRExporter
-    /// Durably stages one batch's upload file for `accountDataGeneration`; staging is cancellation-safe.
+    /// Durably stages one batch's upload archive for `accountDataGeneration`; staging is cancellation-safe.
     private let stage: @Sendable (_ file: URL, _ accountDataGeneration: Int) async throws -> Void
     /// Durably stages one `unreadable_` object of a batch for `accountDataGeneration`.
     private let stageUnreadable: @Sendable (_ file: URL, _ accountDataGeneration: Int) async throws -> Void
@@ -70,7 +71,7 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
         do {
             let exporter = try await exporter(accountDataGeneration)
             let samples = samples
-            // The logged outcome covers the staging too: a batch counts as exported once its upload file is staged.
+            // The logged outcome covers the staging too: a batch counts as exported once its upload archive is staged.
             _ = try await HealthKitExportLog.record(.historical, samples: HealthKitExportLog.counts(samples), exporter: exporter) {
                 let conversionInstant = now()
                 // Clinical records travel with the files HealthKit stores with them, as archives (see ClinicalRecordAttachments).
@@ -83,32 +84,47 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
                         exporter: exporter
                     ) { try await stage($0, accountDataGeneration) } stageUnreadable: { try await stageUnreadable($0, accountDataGeneration) }
                 }
-                // Potential memory hotspot: this buffers all exchange records for a time window before packing them.
-                // If memory pressure becomes an issue, investigate streaming encoding/compression while keeping large upload files.
-                var records: [ExchangeRecord] = []
-                let export = try await exporter.exportBatch(
-                    samples,
-                    at: conversionInstant,
-                    recordProvider: .healthKit(healthKit)
-                ) { entry in
-                    records.append(try entry.exchangeRecord())
-                }
-                try await HealthUploadBatch.stage(
-                    records,
-                    sampleType: sampleType.id,
-                    packedAt: conversionInstant,
-                    makeBundle: makeBundle
-                ) { url in
+                return try await exportAndStage(samples, sampleType: sampleType.id, at: conversionInstant, exporter: exporter) { url in
                     try await stage(url, accountDataGeneration)
                 } stageUnreadable: { url in
                     try await stageUnreadable(url, accountDataGeneration)
                 }
-                return export
             }
         } catch {
             logger.warning("Failed exporting \(numSamples) \(sampleType.id) samples: \(String(describing: error))")
             throw error
         }
+    }
+
+    /// Exports `samples` and stages their Bundles as ``UploadBatchArchive``s, whose batch info sums up the span their samples
+    /// cover.
+    private func exportAndStage( // swiftlint:disable:this function_parameter_count
+        _ samples: some Collection<some HKSample>,
+        sampleType: String,
+        at conversionInstant: Date,
+        exporter: HealthKitFHIRExporter,
+        stage: (URL) async throws -> Void,
+        stageUnreadable: (URL) async throws -> Void
+    ) async throws -> HealthKitBatchExport {
+        // Potential memory hotspot: this buffers all exchange records for a time window before packing them.
+        // If memory pressure becomes an issue, investigate streaming encoding/compression while keeping large upload files.
+        var records: [HealthUploadBatch.ArchivedRecord] = []
+        let export = try await exporter.exportBatch(
+            samples,
+            at: conversionInstant,
+            recordProvider: .healthKit(healthKit)
+        ) { entry in
+            records.append(HealthUploadBatch.ArchivedRecord(record: try entry.exchangeRecord(), timeRange: entry.sampleTimeRange))
+        }
+        try await HealthUploadBatch.stageArchives(
+            records,
+            sampleType: sampleType,
+            packedAt: conversionInstant,
+            makeBundle: makeBundle,
+            stage: stage,
+            stageUnreadable: stageUnreadable
+        )
+        return export
     }
 }
 

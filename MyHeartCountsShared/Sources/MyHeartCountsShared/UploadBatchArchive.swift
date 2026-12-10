@@ -126,11 +126,11 @@ public struct UploadBatchArchive: ~Copyable {
     /// are legal, so the second record's recording is the first's.
     ///
     /// - parameter recording: The recording the Bundle references, under its ``Recording/path``.
-    /// - parameter timeRange: The time span the record's samples cover.
+    /// - parameter timeRange: The time span the record's samples cover, or `nil` if it isn't known, as for a retraction.
     /// - parameter sampleCount: The number of samples the record holds.
     public mutating func addRecord(
         recording: Recording? = nil,
-        timeRange: Range<Date>,
+        timeRange: Range<Date>?,
         sampleCount: Int
     ) throws {
         try addRecord(recordings: recording.map { [$0] } ?? [], timeRange: timeRange, sampleCount: sampleCount)
@@ -142,11 +142,12 @@ public struct UploadBatchArchive: ~Copyable {
     /// reference is written for the first.
     ///
     /// - parameter recordings: The recordings the Bundle references for the record, each under its ``Recording/path``.
-    /// - parameter timeRange: The time span the record's samples cover.
+    /// - parameter timeRange: The time span the record's samples cover, or `nil` if it isn't known, as for a retraction.
+    ///     A batch whose records state no time span has no ``BatchInfo/startDate`` and ``BatchInfo/endDate``.
     /// - parameter sampleCount: The number of samples the record holds.
     public mutating func addRecord(
         recordings: [Recording],
-        timeRange: Range<Date>,
+        timeRange: Range<Date>?,
         sampleCount: Int
     ) throws {
         for recording in recordings where recordingPaths.insert(recording.path).inserted {
@@ -158,8 +159,10 @@ public struct UploadBatchArchive: ~Copyable {
                 try archive.addEntry(at: path, contentsOf: url)
             }
         }
-        info.startDate = min(info.startDate ?? timeRange.lowerBound, timeRange.lowerBound)
-        info.endDate = max(info.endDate ?? timeRange.upperBound, timeRange.upperBound)
+        if let timeRange {
+            info.startDate = min(info.startDate ?? timeRange.lowerBound, timeRange.lowerBound)
+            info.endDate = max(info.endDate ?? timeRange.upperBound, timeRange.upperBound)
+        }
         info.numRecords += 1
         info.numSamples += sampleCount
     }
@@ -240,7 +243,7 @@ extension UploadBatchArchive {
 //        formatVersion    1    1
 //        source    com.apple.SensorKit    com.apple.HealthKit
 //        sampleTypeId    com.apple.SensorKit.accelerometer    HKQuantityTypeIdentifierHeartRate
-//        startDate, endDate    the batch’s time range    min/max of the samples’ dates
+//        startDate, endDate    the batch’s time range    min/max of the samples’ dates (omitted when no record states them, as for retractions)
 //        numRecords    records in the archive’s Bundle    records in the archive’s Bundle
 //        numSamples    samples across records (a CSV record holds many)    same as numRecords
 //        device    the batch’s product type, e.g. Watch7,12    (omitted)

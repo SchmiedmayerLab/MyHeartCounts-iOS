@@ -6,6 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
+// swiftlint:disable file_length
+
 import Dispatch
 import Foundation
 import GRDB
@@ -195,7 +197,9 @@ extension HealthUploadStaging {
                 sampleId: entry.sourceID,
                 fhirJson: try entry.exchangeRecord().json.compressed(using: Zstd.self),
                 subjectSystem: current.subject.identity.system.rawValue,
-                subjectValue: current.subject.identity.value
+                subjectValue: current.subject.identity.value,
+                sampleStartDate: entry.sampleTimeRange?.lowerBound,
+                sampleEndDate: entry.sampleTimeRange?.upperBound
             ))
             if pendingSamples.count == Self.databaseWriteChunkSize {
                 try insert(

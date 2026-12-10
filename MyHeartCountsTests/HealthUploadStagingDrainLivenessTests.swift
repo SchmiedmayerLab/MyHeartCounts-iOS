@@ -17,6 +17,7 @@ import GroveHealthKit
 import GroveHealthKitFHIR
 import HealthKit
 @testable import MyHeartCounts
+import MyHeartCountsShared
 import Synchronization
 import Testing
 
@@ -45,7 +46,7 @@ private final class DrainRecording: Sendable {
     private let stagedCategories = Mutex<[ManagedFileUpload.Category]>([])
     private let collectedEvents = Mutex<[HealthUploadIntegrityEvent]>([])
 
-    /// What `stage` took: Bundles, and then legacy files.
+    /// What `stage` took: Bundles' archives, and then legacy files.
     var staged: [Object] {
         stagedObjects.withLock { $0 }
     }
@@ -66,7 +67,7 @@ private final class DrainRecording: Sendable {
 
     var stagedJSON: [Data] {
         get throws {
-            try staged.map { try $0.contents.decompressed(using: Zstd.self) }
+            try staged.map { try stagedPayload(named: $0.name, contents: $0.contents) }
         }
     }
 
@@ -1313,7 +1314,79 @@ extension HealthUploadStagingDrainLivenessTests {
 }
 
 
+// MARK: Upload Archives
+
+extension HealthUploadStagingDrainLivenessTests {
+    /// A drained Bundle leaves as an upload archive whose batch info sums up its records: their sample type, their count and
+    /// the span their samples cover, as staging stored it.
+    @Test
+    func aDrainedBundleLeavesAsAnArchiveOfItsSamples() async throws {
+        let staging = try await HealthUploadStaging.resolvedForTesting()
+        let samples = (0..<3).map(ExchangeHarness.steps)
+        try await staging.add(samples)
+
+        let drain = try await DrainRecording().samples(of: staging)
+
+        #expect(drain.staged.count == 1)
+        let archive = try #require(drain.staged.first)
+        #expect(archive.name.hasSuffix(".zip"))
+        let info = try UploadBatchArchive.Reader(archive.contents).info
+        #expect(info.source == .healthKit)
+        #expect(info.sampleTypeId == Self.stepCount)
+        #expect(info.numRecords == samples.count)
+        #expect(info.numSamples == samples.count)
+        #expect(info.startDate == samples.map(\.startDate).min())
+        #expect(info.endDate == samples.map(\.endDate).max())
+    }
+
+    /// A row staged before rows stored their sample's dates still leaves in an archive, whose batch info states no time span.
+    @Test
+    func aRowWithoutDatesLeavesInAnArchiveWithoutATimeSpan() async throws {
+        let staging = try await HealthUploadStaging.resolvedForTesting()
+        try await staging.add([ExchangeHarness.steps(0)])
+        var row = try #require(try staging.sampleRows().first)
+        row.sampleStartDate = nil
+        row.sampleEndDate = nil
+        try staging.updateRow(row)
+
+        let drain = try await DrainRecording().samples(of: staging)
+
+        let archive = try #require(drain.staged.first)
+        let info = try UploadBatchArchive.Reader(archive.contents).info
+        #expect(info.numRecords == 1)
+        #expect(info.startDate == nil)
+        #expect(info.endDate == nil)
+        #expect(try staging.isEmpty)
+    }
+
+    /// A Retraction Bundle leaves as an upload archive too; the samples it retracts are gone, so it states no time span.
+    @Test
+    func aRetractionBundleLeavesAsAnArchiveWithoutATimeSpan() async throws {
+        let staging = try await HealthUploadStaging.resolvedForTesting()
+        try Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
+
+        let drain = try await DrainRecording().deletions(of: staging)
+
+        #expect(drain.staged.count == 1)
+        let archive = try #require(drain.staged.first)
+        #expect(archive.name.hasSuffix(".zip"))
+        let info = try UploadBatchArchive.Reader(archive.contents).info
+        #expect(info.sampleTypeId == Self.stepCount)
+        #expect(info.numRecords == 2)
+        #expect(info.startDate == nil)
+        #expect(info.endDate == nil)
+    }
+}
+
+
 extension HealthUploadStaging {
+    /// Rewrites a staged row in place.
+    fileprivate func updateRow(_ row: PendingSampleRecord) throws {
+        try writeForTesting { db in
+            try row.update(db)
+        }
+    }
+
     /// The staged sample rows, in the order a drain sorts them.
     fileprivate func sampleRows() throws -> [PendingSampleRecord] {
         try writeForTesting { db in
