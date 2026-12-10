@@ -21,7 +21,7 @@ protocol HealthObservation: Sendable { // might want to rename this (@lukas); th
     var id: UUID { get }
     var sampleTypeIdentifier: String { get }
     /// The time span the observation covers, which an upload archive's batch info sums up; `nil` if the observation states none.
-    var timeRange: Range<Date>? { get }
+    var sampleTimeRange: Swift::Range<Date>? { get }
 
     /// Converts `batch`, calling `receive` with each entry as soon as it is produced.
     ///
@@ -106,7 +106,7 @@ extension HKSample: HealthObservation {
         sampleType.identifier
     }
 
-    var timeRange: Range<Date>? {
+    var sampleTimeRange: Swift::Range<Date>? {
         Swift::min(startDate, endDate)..<Swift::max(startDate, endDate)
     }
     
@@ -140,11 +140,12 @@ extension TimedWalkingTestResult: SelfModelledHealthObservation {
 // MARK: Conversion
 
 extension Collection where Element: HealthObservation {
-    /// The time span each observation covers, by its ``HealthObservation/id``; an observation that states none is left out.
-    var timeRangesByID: [UUID: Range<Date>] {
-        var timeRanges: [UUID: Range<Date>] = [:]
+    /// The time span each observation covers (``HealthObservation/sampleTimeRange``), by its ``HealthObservation/id``; an
+    /// observation that states none is left out.
+    var timeRangesByID: [UUID: Swift::Range<Date>] {
+        var timeRanges: [UUID: Swift::Range<Date>] = [:]
         for observation in self {
-            timeRanges[observation.id] = observation.timeRange
+            timeRanges[observation.id] = observation.sampleTimeRange
         }
         return timeRanges
     }
@@ -153,7 +154,7 @@ extension Collection where Element: HealthObservation {
 
 extension SelfModelledHealthObservation {
     /// None: the resource the app models leaves as itself, never in an upload archive.
-    var timeRange: Range<Date>? {
+    var sampleTimeRange: Swift::Range<Date>? {
         nil
     }
 
