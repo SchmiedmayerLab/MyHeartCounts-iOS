@@ -1082,8 +1082,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git";
 			requirement = {
-				kind = revision;
-				revision = 177c49bc753a7337d7e94af5c7b65d6073afd182;
+				kind = upToNextMinorVersion;
+				minimumVersion = "0.4.0-beta.1";
 			};
 		};
 		8076696C2D772C07001B980B /* XCRemoteSwiftPackageReference "swift-algorithms" */ = {

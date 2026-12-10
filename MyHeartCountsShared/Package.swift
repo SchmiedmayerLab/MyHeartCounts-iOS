@@ -15,7 +15,10 @@ var packageDeps: [Package.Dependency] = [
         url: "https://github.com/SchmiedmayerLab/Grove.git",
         .upToNextMinor(from: "0.3.0-beta.12")
     ),
-    .package(url: "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git", revision: "177c49bc753a7337d7e94af5c7b65d6073afd182"),
+    .package(
+        url: "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git",
+        .upToNextMinor(from: "0.4.0-beta.1")
+    ),
     .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.7.0")
 ]
 
