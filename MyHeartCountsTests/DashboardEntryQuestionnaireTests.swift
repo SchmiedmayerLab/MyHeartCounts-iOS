@@ -42,6 +42,27 @@ struct DashboardEntryQuestionnaireTests {
         }
     }
 
+    /// Whole feet stay whole feet, although converting them to feet can come out just below (48 in is 3.999… ft).
+    @Test(arguments: [
+        (48.0, 4, 0.0),
+        (73.0, 6, 1.0),
+        (84.0, 7, 0.0),
+        // rounds to the nearest inch, which can make a whole foot
+        (71.6, 6, 0.0)
+    ])
+    func feetAndInches(ofHeightInInches height: Double, feet: Int, inches: Double) {
+        let values = HKQuantity(unit: .inch(), doubleValue: height).valuesForFeetAndInches()
+        #expect(values.feet == feet)
+        #expect(values.inches == inches)
+    }
+
+    @Test
+    func feetAndInchesOfHeightInCentimeters() {
+        let values = HKQuantity(unit: .meterUnit(with: .centi), doubleValue: 121.92).valuesForFeetAndInches()
+        #expect(values.feet == 4)
+        #expect(values.inches == 0)
+    }
+
     /// A height in feet and inches is a single question, which the server reads as a quantity in inches.
     @Test
     func heightInFeetAndInchesExportsAsQuantityInInches() throws {
