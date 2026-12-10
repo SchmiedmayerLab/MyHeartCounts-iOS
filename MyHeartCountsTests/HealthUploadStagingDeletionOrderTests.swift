@@ -25,7 +25,7 @@ struct HealthUploadStagingDeletionOrderTests {
 
         init(file: URL) throws {
             name = file.lastPathComponent
-            let json = try Data(contentsOf: file).decompressed(using: Zstd.self)
+            let json = try stagedPayload(named: name, contents: Data(contentsOf: file))
             let bundle = try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
             entries = try JSONSerialization.data(withJSONObject: try #require(bundle["entry"]), options: .sortedKeys)
         }

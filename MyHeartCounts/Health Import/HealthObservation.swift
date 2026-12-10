@@ -20,6 +20,8 @@ import MyHeartCountsShared
 protocol HealthObservation: Sendable { // might want to rename this (@lukas); the resulting ResourceProxy is not necessarily an Observation...)
     var id: UUID { get }
     var sampleTypeIdentifier: String { get }
+    /// The time span the observation covers, which an upload archive's batch info sums up; `nil` if the observation states none.
+    var timeRange: Range<Date>? { get }
 
     /// Converts `batch`, calling `receive` with each entry as soon as it is produced.
     ///
@@ -103,6 +105,10 @@ extension HKSample: HealthObservation {
     var sampleTypeIdentifier: String {
         sampleType.identifier
     }
+
+    var timeRange: Range<Date>? {
+        Swift::min(startDate, endDate)..<Swift::max(startDate, endDate)
+    }
     
     static func export(
         _ batch: some Collection<some HKSample>,
@@ -133,7 +139,24 @@ extension TimedWalkingTestResult: SelfModelledHealthObservation {
 
 // MARK: Conversion
 
+extension Collection where Element: HealthObservation {
+    /// The time span each observation covers, by its ``HealthObservation/id``; an observation that states none is left out.
+    var timeRangesByID: [UUID: Range<Date>] {
+        var timeRanges: [UUID: Range<Date>] = [:]
+        for observation in self {
+            timeRanges[observation.id] = observation.timeRange
+        }
+        return timeRanges
+    }
+}
+
+
 extension SelfModelledHealthObservation {
+    /// None: the resource the app models leaves as itself, never in an upload archive.
+    var timeRange: Range<Date>? {
+        nil
+    }
+
     static func export(
         _ batch: some Collection<Self>,
         at instant: Date,

@@ -15,6 +15,7 @@ import GroveTesting
 import HealthKit
 import ModelsR4
 @testable import MyHeartCounts
+import MyHeartCountsShared
 import OSLog
 import Synchronization
 import Testing
@@ -78,12 +79,24 @@ extension HealthUploadStaging {
 }
 
 
-/// The upload files a test staged, decompressed, in the order they were staged.
+/// What the upload files a test staged hold (see ``stagedPayload(named:contents:)``), in the order they were staged.
 final class StagedUploadFiles: Sendable {
-    private let files = Mutex<[(name: String, json: Data)]>([])
+    private struct File {
+        let name: String
+        let json: Data
+        /// The batch info of an upload archive; `nil` for any other object.
+        let batchInfo: UploadBatchArchive.BatchInfo?
+    }
+
+    private let files = Mutex<[File]>([])
 
     var all: [Data] {
         files.withLock { $0.map(\.json) }
+    }
+
+    /// The batch info of each staged upload archive, in staging order.
+    var batchInfos: [UploadBatchArchive.BatchInfo] {
+        files.withLock { $0.compactMap(\.batchInfo) }
     }
 
     /// The file names, as the upload's object names state them.
@@ -100,8 +113,10 @@ final class StagedUploadFiles: Sendable {
 
     /// Stages `file` as the managed upload would: its bytes are kept, and the caller removes the file.
     func stage(_ file: URL) throws {
-        let json = try Data(contentsOf: file).decompressed(using: Zstd.self)
-        files.withLock { $0.append((file.lastPathComponent, json)) }
+        let contents = try Data(contentsOf: file)
+        let json = try stagedPayload(named: file.lastPathComponent, contents: contents)
+        let batchInfo = file.pathExtension == "zip" ? try UploadBatchArchive.Reader(contents).info : nil
+        files.withLock { $0.append(File(name: file.lastPathComponent, json: json, batchInfo: batchInfo)) }
     }
 }
 

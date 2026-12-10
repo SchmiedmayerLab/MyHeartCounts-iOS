@@ -302,26 +302,30 @@ extension MyHeartCountsStandard {
             )
         case .firebaseStorage:
             let numObservations = observations.count
-            dependencies.logger.notice("Uploading \(numObservations) observations of type '\(sampleTypeIdentifier)' via zstd upload")
+            dependencies.logger.notice("Uploading \(numObservations) observations of type '\(sampleTypeIdentifier)' via archive upload")
             let triggerDidUploadNotification = await showDebugWillUploadHealthDataUploadEventNotification(
                 for: .new(sampleTypeTitle: sampleTypeIdentifier, count: numObservations, uploadStrategy: uploadStrategy)
             )
             try destination.validateCurrentAccount()
             // Only HealthKit samples build the exporter, and with it read the identity secret and the app facts.
             let exporter = dependencies.exporter
-            var records: [ExchangeRecord] = []
+            let timeRanges = observations.timeRangesByID
+            var records: [HealthUploadBatch.ArchivedRecord] = []
             _ = try await Observations.Element.export(
                 consume observations,
                 at: conversionInstant,
                 recordProvider: .healthKit(dependencies.healthKit),
                 exporter: try exporter(accountDataGeneration)
             ) { entry in
-                records.append(try entry.exchangeRecord())
+                records.append(HealthUploadBatch.ArchivedRecord(
+                    record: try entry.exchangeRecord(),
+                    timeRange: timeRanges[entry.sourceID]
+                ))
             }
             guard !records.isEmpty else {
                 return
             }
-            try await HealthUploadBatch.stage(records, sampleType: sampleTypeIdentifier, packedAt: conversionInstant) { url in
+            try await HealthUploadBatch.stageArchives(records, sampleType: sampleTypeIdentifier, packedAt: conversionInstant) { url in
                 try Swift::Task.checkCancellation()
                 try destination.validateCurrentAccount()
                 try await dependencies.stageFile(url, accountDataGeneration)
