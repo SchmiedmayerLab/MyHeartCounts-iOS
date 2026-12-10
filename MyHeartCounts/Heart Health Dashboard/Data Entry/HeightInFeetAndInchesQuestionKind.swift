@@ -17,6 +17,9 @@ import SwiftUI
 
 /// The height, and the wheels that set it once the participant taps it, as ``HeightInputRow`` shows a height in feet.
 private struct HeightInFeetAndInchesRow: View {
+    /// The units, on the right of the row as the other number questions show theirs (e.g., "ft, in").
+    private static let unit = [HKUnit.foot(), .inch()].map(\.mhcDisplayString).formatted(.list(type: .and, width: .narrow))
+
     let title: String
     /// The height in inches.
     @Binding var inches: Double?
@@ -32,6 +35,9 @@ private struct HeightInFeetAndInchesRow: View {
                     .foregroundStyle(.tertiary)
             }
             Spacer()
+            Text(Self.unit)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
