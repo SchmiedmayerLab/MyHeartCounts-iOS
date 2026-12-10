@@ -95,7 +95,7 @@ The StudyBundle, consisting of a StudyDefinition and resources referenced by the
     - the `HealthUploadStaging` module acts as a local persistence layer for buffering new/deleted HealthKit samples before they are persisted to the backend
     - the module obtains new samples and deletions from the MyHeartCountsStandard, and persists them into a small on-device SQLite database
     - buffering allows new deletion records that match existing samples currently in the pendingUpload state to be locally reconciled against the sample, allowing both the sample and the deletion record to be elided
-    - the companion `HealthUploadStagingUploader` module enforces a 3-day retention period: samples that have been in the local database longer than that are drained, batched into compressed JSON files, and handed to `ManagedFileUpload` (at launch, and via the stagedHealthSamplesUpload background task)
+    - the companion `HealthUploadStagingUploader` module enforces a 3-day retention period: samples that have been in the local database longer than that are drained, packed into FHIR Bundles, written as `UploadBatchArchive` zip files, and handed to `ManagedFileUpload` (at launch, and via the stagedHealthSamplesUpload background task)
 - File Upload:
     - the `ManagedFileUpload` module implements generic file upload support
     - other parts of the app can submit files they wish to upload to a persistent local queue managed by the module (a SwiftData database tracking the pending uploads + a staging directory holding the files)

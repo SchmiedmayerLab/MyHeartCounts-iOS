@@ -51,8 +51,11 @@ extension HealthUploadStagingUploader {
 
     /// What one chunk leaves the device as.
     private struct ChunkUpload {
+        /// Each staged as an ``UploadBatchArchive``.
         var bundles: [ExchangeGraph] = []
-        /// Staged like the Bundles.
+        /// The records the Bundles hold, with the time spans their archives' batch info sums up.
+        var records: [HealthUploadBatch.ArchivedRecord] = []
+        /// Staged like the Bundles' archives.
         var legacyFiles: [HealthUploadBatch.UploadObject] = []
         var unreadable: [HealthUploadBatch.UploadObject] = []
         var tally: [HealthUploadIntegrityEvent.Kind: Int] = [:]
@@ -201,8 +204,8 @@ extension HealthUploadStagingUploader {
         return chunk
     }
 
-    /// Writes and stages one chunk's files; `stage` takes its Bundles and legacy files, and `stageUnreadable` its
-    /// `unreadable_` objects.
+    /// Writes and stages one chunk's files; `stage` takes its Bundles' archives and its legacy files, and `stageUnreadable`
+    /// its `unreadable_` objects.
     nonisolated private static func stageFiles(
         of upload: ChunkUpload,
         typePrefix: String,
@@ -211,7 +214,7 @@ extension HealthUploadStagingUploader {
     ) async throws {
         for bundle in upload.bundles {
             try Swift::Task.checkCancellation()
-            try await HealthUploadBatch.stageFile(bundle, typePrefix: typePrefix, through: stage)
+            try await HealthUploadBatch.stageArchive(bundle, of: upload.records, sampleType: typePrefix, through: stage)
         }
         for file in upload.legacyFiles {
             try Swift::Task.checkCancellation()
@@ -230,8 +233,8 @@ extension HealthUploadStagingUploader {
 extension HealthUploadStagingUploader {
     /// Drains staged samples chunk by chunk, each of one sample type.
     ///
-    /// `stage` takes each Bundle and each legacy file, `stageUnreadable` each `unreadable_` object, and only then is the
-    /// chunk removed, so a crash anywhere before re-drains the same rows into the same files.
+    /// `stage` takes each Bundle's archive and each legacy file, `stageUnreadable` each `unreadable_` object, and only then
+    /// is the chunk removed, so a crash anywhere before re-drains the same rows into the same files.
     ///
     /// - parameter subject: The signed-in subject; a row is the subject's when its stored subject equals it, or when it
     ///     has none.
@@ -334,6 +337,7 @@ extension HealthUploadStagingUploader {
                     continue
                 }
                 records.append((rowID: row.id, record: record))
+                upload.records.append(HealthUploadBatch.ArchivedRecord(record: record, timeRange: row.sampleTimeRange))
             }
         }
         let packed = packChunk(records, kind: .active, packedAt: .now, makeBundle: makeBundle)
@@ -343,9 +347,7 @@ extension HealthUploadStagingUploader {
         for row in rows where failedAlone.contains(row.id) {
             upload.unreadable.append(.unreadable(row.fhirJson, sampleType: chunk.sampleType, fileExtension: "zstd"))
         }
-        upload.legacyFiles = try [legacyResources, legacyEventBundles].compactMap { elements in
-            try HealthUploadBatch.UploadObject.legacy(elements, sampleType: chunk.sampleType)
-        }
+        upload.legacyFiles = try [legacyResources, legacyEventBundles].compactMap { try .legacy($0, sampleType: chunk.sampleType) }
         return upload
     }
 }
@@ -356,8 +358,8 @@ extension HealthUploadStagingUploader {
 extension HealthUploadStagingUploader {
     /// Drains staged deletions chunk by chunk, each of one sample type.
     ///
-    /// One exporter call retracts a chunk; `stage` takes its Retraction Bundles, `stageUnreadable` its `unreadable_`
-    /// objects, and only then is the chunk removed, so a crash anywhere before re-drains the same rows.
+    /// One exporter call retracts a chunk; `stage` takes its Retraction Bundles' archives, `stageUnreadable` its
+    /// `unreadable_` objects, and only then is the chunk removed, so a crash anywhere before re-drains the same rows.
     ///
     /// - parameter subject: The signed-in subject; a row is the subject's when its stored subject equals it, or when it
     ///     has none.
@@ -451,6 +453,8 @@ extension HealthUploadStagingUploader {
         }
         let packed = packChunk(records, kind: .retraction, packedAt: .now, makeBundle: makeBundle)
         upload.bundles = packed.bundles
+        // A retraction covers no time span: the sample it retracts is gone.
+        upload.records = records.map { HealthUploadBatch.ArchivedRecord(record: $0.record, timeRange: nil) }
         upload.tally.merge(packed.tally, uniquingKeysWith: +)
         // A deletion row stores no payload, so what leaves here is the retraction itself.
         let failedAlone = Set(packed.failedAlone)

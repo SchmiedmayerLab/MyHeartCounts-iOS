@@ -52,6 +52,8 @@ extension HealthUploadStaging {
             case payloadFormat
             case subjectSystem
             case subjectValue
+            case sampleStartDate
+            case sampleEndDate
         }
         /// The most a stored payload may decompress to: far above any record, and an allocation that always succeeds.
         ///
@@ -72,6 +74,18 @@ extension HealthUploadStaging {
         var payloadFormat: PayloadFormat = .record
         var subjectSystem: String?
         var subjectValue: String?
+        /// When the sample starts; `nil` on a row staged before rows stored it.
+        var sampleStartDate: Date?
+        /// When the sample ends; `nil` on a row staged before rows stored it.
+        var sampleEndDate: Date?
+
+        /// The time span the sample covers, which its upload archive's batch info sums up; `nil` if the row doesn't store it.
+        var sampleTimeRange: Range<Date>? {
+            guard let sampleStartDate, let sampleEndDate else {
+                return nil
+            }
+            return Swift::min(sampleStartDate, sampleEndDate)..<Swift::max(sampleStartDate, sampleEndDate)
+        }
 
         /// The row's payload, or `nil` when ``fhirJson`` can't be decompressed.
         var decompressedPayload: Data? {
@@ -129,6 +143,13 @@ extension HealthUploadStaging {
         migrator.registerMigration("v5") { db in
             try addPayloadFormatAndSubjectColumns(in: db)
             try classifyExistingPayloads(in: db)
+        }
+        migrator.registerMigration("v6") { db in
+            // Every existing row keeps `NULL` dates: its upload archive's batch info leaves its time span out.
+            try db.alter(table: PendingSampleRecord.databaseTableName) {
+                $0.add(column: PendingSampleRecord.Columns.sampleStartDate.name, .text)
+                $0.add(column: PendingSampleRecord.Columns.sampleEndDate.name, .text)
+            }
         }
         if let targetMigration {
             try migrator.migrate(dbQueue, upTo: targetMigration)

@@ -39,7 +39,7 @@ struct HealthSampleProcessingTests {
     }
     
     
-    // check that the zstd-compressed FHIR-encoded Health samples can be decompressed and decoded and have the correct values.
+    // check that the FHIR-encoded Health samples can be read back from their upload archive and have the correct values.
     // note that this test is only very barebones; we have more inp-depth testing for this in HealthKitOnFHIR.
     @Test
     func healthKitSamplesProcessing() async throws {
@@ -62,12 +62,12 @@ struct HealthSampleProcessingTests {
             value: "test"
         ))
         let exporter = try FHIRExchangeStateStore().healthKitExporter(subject: subject, facts: .testing())
-        var records: [ExchangeRecord] = []
+        var records: [HealthUploadBatch.ArchivedRecord] = []
         _ = try await exporter.exportBatch(samples, at: startDate, recordProvider: .healthKit(HealthKit())) { entry in
-            records.append(try entry.exchangeRecord())
+            records.append(HealthUploadBatch.ArchivedRecord(record: try entry.exchangeRecord(), timeRange: nil))
         }
         let files = StagedUploadFiles()
-        try await HealthUploadBatch.stage(records, sampleType: SampleType.stepCount.id, packedAt: startDate) { file in
+        try await HealthUploadBatch.stageArchives(records, sampleType: SampleType.stepCount.id, packedAt: startDate) { file in
             try files.stage(file)
         } stageUnreadable: { file in
             Issue.record("Unexpected unreadable object \(file.lastPathComponent)")

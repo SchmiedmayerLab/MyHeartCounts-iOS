@@ -52,6 +52,32 @@ struct UploadBatchArchiveTests {
         #expect(try reader.recording(at: "recordings/first.csv") == Data("t,x\n1,2\n".utf8))
     }
 
+    /// A record that states no time span, as a retraction, counts, but leaves the batch's span to the records that state one.
+    @Test
+    func aRecordWithoutATimeSpanLeavesTheSpanToTheOthers() throws {
+        func info(of timeRanges: [Range<Date>?]) throws -> UploadBatchArchive.BatchInfo {
+            var archive = try UploadBatchArchive(source: .healthKit, sampleTypeId: "HKQuantityTypeIdentifierStepCount", device: nil)
+            for timeRange in timeRanges {
+                try archive.addRecord(timeRange: timeRange, sampleCount: 1)
+            }
+            let url = try archive.finalize(bundle: Self.bundle).url
+            defer {
+                try? FileManager.default.removeItem(at: url)
+            }
+            return try UploadBatchArchive.Reader(contentsOf: url).info
+        }
+
+        let withoutSpan = try info(of: [nil, nil])
+        #expect(withoutSpan.numRecords == 2)
+        #expect(withoutSpan.startDate == nil)
+        #expect(withoutSpan.endDate == nil)
+
+        let mixed = try info(of: [nil, Self.start..<Self.start.addingTimeInterval(60), nil])
+        #expect(mixed.numRecords == 3)
+        #expect(mixed.startDate == Self.start)
+        #expect(mixed.endDate == Self.start.addingTimeInterval(60))
+    }
+
     @Test
     func aRecordingNameIsWrittenOnce() throws {
         var archive = try UploadBatchArchive(source: .sensorKit, sampleTypeId: "com.apple.SensorKit.accelerometer", device: nil)
