@@ -84,22 +84,23 @@ struct DashboardEntryQuestionnaire {
     }
 
     /// - parameter writeAccess: Whether MHC may save samples of the given HealthKit types into the Health app.
+    /// - parameter heightUnit: The unit the participant enters their height in; by default the one they prefer.
     init(
         _ kind: Kind,
         writeAccess: (_ types: [HKSampleType]) -> HealthWriteAccess,
         now: Date = .now,
-        calendar: Calendar = .gregorianInCurrentTimeZone
+        calendar: Calendar = .gregorianInCurrentTimeZone,
+        heightUnit: HKUnit? = nil
     ) {
-        let questions = Questions(now: now, calendar: calendar)
+        let questions = Questions(now: now, calendar: calendar, heightUnit: heightUnit)
         let healthApp = questions.healthAppComponents(of: kind, writeAccess: writeAccess)
         self.kind = kind
         self.questions = questions
         self.asksToSaveToHealthApp = healthApp.asksToSaveToHealthApp
-        let components = questions.components(of: kind) + healthApp.components
         // a single page, which mirrors a FHIR group named after it
         let section = GroveQuestionnaire.Questionnaire.Section(
             id: "entry",
-            tasks: components.flatMap { $0._makeTasks() },
+            tasks: questions.tasks(of: kind) + healthApp.components.flatMap { $0._makeTasks() },
             fhirGroupId: "entry"
         )
         self.questionnaire = GroveQuestionnaire.Questionnaire(
@@ -204,11 +205,9 @@ struct DashboardEntryQuestionnaire {
     
     private func enteredHeight(in responses: QuestionnaireResponses) -> HKQuantity? {
         if questions.asksHeightInFeetAndInches {
-            guard let feet = responses[questions.heightFeet] else {
-                return nil
+            return responses.responses[questions.heightInFeetAndInches.id].value.numberValue.map {
+                HKQuantity(unit: .inch(), doubleValue: $0)
             }
-            let inches = feet * 12 + (responses[questions.heightInches] ?? 0)
-            return HKQuantity(unit: .inch(), doubleValue: inches)
         } else {
             return responses[questions.height].map { HKQuantity(unit: questions.heightUnit, doubleValue: $0) }
         }
@@ -269,8 +268,6 @@ extension DashboardEntryQuestionnaire {
         static let bmiInputMode = "bmi-input-mode"
         static let weight = "weight"
         static let height = "height"
-        static let heightFeet = "height-feet"
-        static let heightInches = "height-inches"
         static let bmi = "bmi"
         static let ldl = "ldl"
     }
@@ -304,8 +301,8 @@ extension DashboardEntryQuestionnaire {
         let bmiInputMode: ChoiceQuestion<BMIInputMode>
         let weight: NumberQuestion
         let height: NumberQuestion
-        let heightFeet: NumberQuestion
-        let heightInches: NumberQuestion
+        /// Replaces ``height`` when the participant enters their height in feet and inches.
+        let heightInFeetAndInches: GroveQuestionnaire.Questionnaire.Task
         let bmi: NumberQuestion
         let ldl: NumberQuestion
 
@@ -314,7 +311,7 @@ extension DashboardEntryQuestionnaire {
             heightUnit == .foot()
         }
         
-        init(now: Date, calendar: Calendar) { // swiftlint:disable:this function_body_length
+        init(now: Date, calendar: Calendar, heightUnit preferredHeightUnit: HKUnit?) { // swiftlint:disable:this function_body_length
             self.calendar = calendar
             glucoseUnit = MHCQuantitySampleType.healthKit(.bloodGlucose).displayUnit
             weightUnit = switch LaunchOptions.launchOptions[.weightInputUnitOverride] {
@@ -322,10 +319,14 @@ extension DashboardEntryQuestionnaire {
             case .kg: .gramUnit(with: .kilo)
             case .lbs: .pound()
             }
-            heightUnit = switch LaunchOptions.launchOptions[.heightInputUnitOverride] {
-            case .none: SampleType.height.displayUnit
-            case .cm: .meterUnit(with: .centi)
-            case .feet: .foot()
+            if let preferredHeightUnit {
+                heightUnit = preferredHeightUnit
+            } else {
+                heightUnit = switch LaunchOptions.launchOptions[.heightInputUnitOverride] {
+                case .none: SampleType.height.displayUnit
+                case .cm: .meterUnit(with: .centi)
+                case .feet: .foot()
+                }
             }
             let hbA1cUnit = MHCQuantitySampleType.custom(.hbA1c).displayUnit
 
@@ -361,13 +362,11 @@ extension DashboardEntryQuestionnaire {
                 .enabledWhen(bmiInputMode.selected(.weightAndHeight))
             height = Self.quantity(LinkID.height, .healthKit(.height), unit: heightUnit)
                 .enabledWhen(bmiInputMode.selected(.weightAndHeight))
-            heightFeet = NumberQuestion.quantity(LinkID.heightFeet, String(localized: "Height"), unit: "[ft_i]", display: "ft")
-                .range(3...8)
-                .enabledWhen(bmiInputMode.selected(.weightAndHeight))
-            heightInches = NumberQuestion.quantity(LinkID.heightInches, String(localized: "Height"), unit: "[in_i]", display: "in")
-                .range(0...11.9)
-                .optional()
-                .enabledWhen(bmiInputMode.selected(.weightAndHeight))
+            heightInFeetAndInches = HeightInFeetAndInchesQuestionKind.task(
+                id: LinkID.height,
+                title: String(localized: "Height"),
+                enabledCondition: bmiInputMode.selected(.weightAndHeight)
+            )
             bmi = Self.quantity(LinkID.bmi, .healthKit(.bodyMassIndex), unit: .count())
                 .enabledWhen(bmiInputMode.selected(.bodyMassIndex))
 
@@ -394,18 +393,22 @@ extension DashboardEntryQuestionnaire {
         }
 
         /// The questions a questionnaire asks about the measurement, in order.
-        func components(of kind: Kind) -> [any QuestionnaireComponent] {
-            let measurement: [any QuestionnaireComponent] = switch kind {
-            case .bloodPressure:
-                [systolic, diastolic]
-            case .bloodGlucose:
-                [glucoseKind, glucose, mealTime, hbA1c]
-            case .bodyMassIndex:
-                asksHeightInFeetAndInches ? [bmiInputMode, weight, heightFeet, heightInches, bmi] : [bmiInputMode, weight, height, bmi]
-            case .bloodLipids:
-                [ldl]
+        func tasks(of kind: Kind) -> [GroveQuestionnaire.Questionnaire.Task] {
+            func tasks(_ components: any QuestionnaireComponent...) -> [GroveQuestionnaire.Questionnaire.Task] {
+                components.flatMap { $0._makeTasks() }
             }
-            return [date] + measurement
+            let measurement = switch kind {
+            case .bloodPressure:
+                tasks(systolic, diastolic)
+            case .bloodGlucose:
+                tasks(glucoseKind, glucose, mealTime, hbA1c)
+            case .bodyMassIndex:
+                // a question of MHC's own kind is a task: Grove's question builders cover only its built-in kinds
+                tasks(bmiInputMode, weight) + (asksHeightInFeetAndInches ? [heightInFeetAndInches] : tasks(height)) + tasks(bmi)
+            case .bloodLipids:
+                tasks(ldl)
+            }
+            return tasks(date) + measurement
         }
 
         /// What a questionnaire says about the Health app, after the measurement: it asks whether to save the values there,

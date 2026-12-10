@@ -66,8 +66,26 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         
         XCTAssert(questionnaire.waitUntilPresented())
         try questionnaire.question("weight").enterNumber(147.7)
-        try questionnaire.question("height-feet").enterNumber(6)
-        try questionnaire.question("height-inches").enterNumber(1)
+        // the height in feet and inches is set on two picker wheels, which appear once the height row is tapped
+        let heightRow = app.buttons["MHC:HeightRow"]
+        XCTAssert(heightRow.waitForExistence(timeout: 2))
+        heightRow.tap()
+        let feetPicker = app.pickers["FeetPicker"].pickerWheels.element
+        let inchesPicker = app.pickers["InchesPicker"].pickerWheels.element
+        XCTAssert(feetPicker.waitForExistence(timeout: 2))
+        XCTAssert(inchesPicker.waitForExistence(timeout: 2))
+        func setPicker(_ picker: XCUIElement, to value: String) {
+            for _ in 0..<7 {
+                picker.adjust(toPickerWheelValue: value)
+                sleep(for: .seconds(0.5))
+                if picker.value as? String == value {
+                    return
+                }
+            }
+        }
+        setPicker(feetPicker, to: "6 ft")
+        setPicker(inchesPicker, to: "1 in")
+        XCTAssertEqual(heightRow.value as? String, "6‘ 1“")
         questionnaire.submit()
         XCTAssert(questionnaire.waitUntilDismissed())
         XCTAssert(app.staticTexts.element(matching: "label MATCHES %@", "Most Recent Sample: 19.49").waitForExistence(timeout: 10))

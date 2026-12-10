@@ -33,9 +33,30 @@ struct DashboardEntryQuestionnaireTests {
     @Test(arguments: DashboardEntryQuestionnaire.Kind.allCases)
     func exportsToFHIR(_ kind: DashboardEntryQuestionnaire.Kind) throws {
         for writeAccess in Self.writeAccesses {
-            let entry = DashboardEntryQuestionnaire(kind, writeAccess: writeAccess)
-            let exported = try ModelsR4.Questionnaire(entry.questionnaire)
-            #expect(exported.url?.value?.url == kind.url)
+            // in feet and inches, the height is a question of MHC's own kind
+            for heightUnit in [HKUnit.meterUnit(with: .centi), .foot()] {
+                let entry = DashboardEntryQuestionnaire(kind, writeAccess: writeAccess, heightUnit: heightUnit)
+                let exported = try ModelsR4.Questionnaire(entry.questionnaire)
+                #expect(exported.url?.value?.url == kind.url)
+            }
         }
+    }
+
+    /// A height in feet and inches is a single question, which the server reads as a quantity in inches.
+    @Test
+    func heightInFeetAndInchesExportsAsQuantityInInches() throws {
+        let entry = DashboardEntryQuestionnaire(.bodyMassIndex, writeAccess: { _ in .allowed }, heightUnit: .foot())
+        let exported = try ModelsR4.Questionnaire(entry.questionnaire)
+        let items = (exported.item ?? []).flatMap { [$0] + ($0.item ?? []) }
+        let height = try #require(items.first { $0.linkId.value?.string == DashboardEntryQuestionnaire.LinkID.height })
+        #expect(height.type.value == .quantity)
+        let unitOption = height.extension?.first {
+            $0.url.value?.url.absoluteString == "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption"
+        }
+        guard case .coding(let unit)? = unitOption?.value else {
+            Issue.record("The height has no unit")
+            return
+        }
+        #expect(unit.code?.value?.string == HeightInFeetAndInchesQuestionKind.unitCode)
     }
 }
