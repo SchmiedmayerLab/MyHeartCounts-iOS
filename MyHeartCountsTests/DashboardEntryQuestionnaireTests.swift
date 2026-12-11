@@ -33,9 +33,51 @@ struct DashboardEntryQuestionnaireTests {
     @Test(arguments: DashboardEntryQuestionnaire.Kind.allCases)
     func exportsToFHIR(_ kind: DashboardEntryQuestionnaire.Kind) throws {
         for writeAccess in Self.writeAccesses {
-            let entry = DashboardEntryQuestionnaire(kind, writeAccess: writeAccess)
-            let exported = try ModelsR4.Questionnaire(entry.questionnaire)
-            #expect(exported.url?.value?.url == kind.url)
+            // in feet and inches, the height is a question of MHC's own kind
+            for heightUnit in [HKUnit.meterUnit(with: .centi), .foot()] {
+                let entry = DashboardEntryQuestionnaire(kind, writeAccess: writeAccess, heightUnit: heightUnit)
+                let exported = try ModelsR4.Questionnaire(entry.questionnaire)
+                #expect(exported.url?.value?.url == kind.url)
+            }
         }
+    }
+
+    /// Whole feet stay whole feet, although converting them to feet can come out just below (48 in is 3.999… ft).
+    @Test(arguments: [
+        (48.0, 4, 0.0),
+        (73.0, 6, 1.0),
+        (84.0, 7, 0.0),
+        // rounds to the nearest inch, which can make a whole foot
+        (71.6, 6, 0.0)
+    ])
+    func feetAndInches(ofHeightInInches height: Double, feet: Int, inches: Double) {
+        let values = HKQuantity(unit: .inch(), doubleValue: height).valuesForFeetAndInches()
+        #expect(values.feet == feet)
+        #expect(values.inches == inches)
+    }
+
+    @Test
+    func feetAndInchesOfHeightInCentimeters() {
+        let values = HKQuantity(unit: .meterUnit(with: .centi), doubleValue: 121.92).valuesForFeetAndInches()
+        #expect(values.feet == 4)
+        #expect(values.inches == 0)
+    }
+
+    /// A height in feet and inches is a single question, which the server reads as a quantity in inches.
+    @Test
+    func heightInFeetAndInchesExportsAsQuantityInInches() throws {
+        let entry = DashboardEntryQuestionnaire(.bodyMassIndex, writeAccess: { _ in .allowed }, heightUnit: .foot())
+        let exported = try ModelsR4.Questionnaire(entry.questionnaire)
+        let items = (exported.item ?? []).flatMap { [$0] + ($0.item ?? []) }
+        let height = try #require(items.first { $0.linkId.value?.string == DashboardEntryQuestionnaire.LinkID.height })
+        #expect(height.type.value == .quantity)
+        let unitOption = height.extension?.first {
+            $0.url.value?.url.absoluteString == "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption"
+        }
+        guard case .coding(let unit)? = unitOption?.value else {
+            Issue.record("The height has no unit")
+            return
+        }
+        #expect(unit.code?.value?.string == HeightInFeetAndInchesQuestionKind.unitCode)
     }
 }

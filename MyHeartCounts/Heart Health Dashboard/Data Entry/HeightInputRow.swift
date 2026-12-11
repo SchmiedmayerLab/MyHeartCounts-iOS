@@ -81,7 +81,8 @@ struct HeightInputRow: View {
 
 
 extension HeightInputRow {
-    private struct FootPicker: View {
+    /// Two picker wheels for a height in feet and inches; also used by ``HeightInFeetAndInchesQuestionKind``.
+    struct FootPicker: View {
         struct Limits {
             let feet: Range<Int>
             let inches: Range<Int>

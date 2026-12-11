@@ -116,12 +116,12 @@ extension DashboardEntry {
                 }
                 return .bodyMassIndex(bmi)
             case .weightAndHeight:
-                let height = [answers.value(LinkID.height), answers.value(LinkID.heightFeet), answers.value(LinkID.heightInches)]
-                    .compactMap(\.self)
-                guard let weight = answers.value(LinkID.weight), !height.isEmpty else {
+                guard let weight = answers.value(LinkID.weight), let height = answers.value(LinkID.height) else {
                     throw .missingValue
                 }
-                return .weightAndHeight(weight: weight, height: height)
+                // a height entered in feet and inches is recorded in inches
+                let isInFeetAndInches = answers.unitCode(LinkID.height) == HeightInFeetAndInchesQuestionKind.unitCode
+                return .weightAndHeight(weight: weight, height: isInFeetAndInches ? feetAndInches(height.value) : [height])
             case nil:
                 throw .missingValue
             }
@@ -131,6 +131,12 @@ extension DashboardEntry {
             }
             return .ldlCholesterol(value)
         }
+    }
+
+    /// A height in inches, as the feet and inches the participant entered it in.
+    private static func feetAndInches(_ inches: Double) -> [Value] {
+        let (feet, inches) = HKQuantity(unit: .inch(), doubleValue: inches).valuesForFeetAndInches()
+        return [Value(value: Double(feet), unit: "ft"), Value(value: inches, unit: "in")]
     }
 }
 
@@ -170,6 +176,14 @@ extension DashboardEntry {
             default:
                 return nil
             }
+        }
+
+        /// The UCUM code of a quantity answer's unit.
+        func unitCode(_ linkID: String) -> String? {
+            guard case .quantity(let quantity) = answers[linkID] else {
+                return nil
+            }
+            return quantity.code?.value?.string
         }
 
         func code(_ linkID: String) -> String? {

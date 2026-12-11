@@ -169,17 +169,11 @@ struct SaveQuantitySampleView: View {
 
 
 extension HKQuantity {
+    /// The length in feet and whole inches.
     func valuesForFeetAndInches() -> (feet: Int, inches: Double) {
-        let oneFeetInInches = Measurement(value: 1, unit: UnitLength.feet).converted(to: .inches).value
-        let totalFeet = self.doubleValue(for: .foot())
-        let totalInches = self.doubleValue(for: .inch())
-        let feet = Int(totalFeet)
-        guard feet != 0 else {
-            return (0, totalInches)
-        }
-        let inches = totalInches.remainder(dividingBy: Double(feet) * oneFeetInInches).rounded()
-        assert(inches != -1)
-        return (feet, inches)
+        // From the whole inches: in feet, a whole number of feet can come out just below it (48 in is 3.999… ft).
+        let totalInches = Int(self.doubleValue(for: .inch()).rounded())
+        return (totalInches / 12, Double(totalInches % 12))
     }
 }
 
