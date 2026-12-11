@@ -15,8 +15,10 @@ import SFSafeSymbols
 import SwiftUI
 
 
+/// Enters a value of a HealthKit quantity type, e.g. the participant's height or weight during onboarding.
 struct SaveQuantitySampleView: View {
     private let title: LocalizedStringKey
+    private let healthKitSampleType: SampleType<HKQuantitySample>
     private let sampleType: MHCQuantitySampleType
     private let unit: HKUnit
     /// whether the default "save" operation is allowed to fail; in this case a failure will be silently ignored.
@@ -32,13 +34,7 @@ struct SaveQuantitySampleView: View {
     var body: some View {
         HealthDataEntryForm(
             title,
-            healthKitTypes: { () -> [HKSampleType] in
-                if case .healthKit(let sampleType) = sampleType {
-                    [sampleType.hkSampleType]
-                } else {
-                    []
-                }
-            }(),
+            healthKitTypes: [healthKitSampleType.hkSampleType],
             canSave: value != nil && !containsInvalidInput,
             isSaveAllowedToFail: isDefaultSaveAllowedToFail,
             makeEntry: makeEntry,
@@ -48,8 +44,6 @@ struct SaveQuantitySampleView: View {
                     if let sample = samples.first as? HKQuantitySample {
                         completionHandler?(QuantitySample(sample))
                     }
-                case .custom(let sample):
-                    completionHandler?(sample)
                 }
             }
         ) {
@@ -91,11 +85,13 @@ struct SaveQuantitySampleView: View {
     
     private init(
         title: LocalizedStringKey?,
-        sampleType: MHCQuantitySampleType,
+        sampleType healthKitSampleType: SampleType<HKQuantitySample>,
         isDefaultSaveAllowedToFail: Bool,
         completionHandler: (@MainActor (QuantitySample) -> Void)?
     ) {
+        let sampleType = MHCQuantitySampleType.healthKit(healthKitSampleType)
         self.title = title ?? "Enter \(sampleType.displayTitle)"
+        self.healthKitSampleType = healthKitSampleType
         self.sampleType = sampleType
         self.isDefaultSaveAllowedToFail = isDefaultSaveAllowedToFail
         self.completionHandler = completionHandler
@@ -120,7 +116,7 @@ struct SaveQuantitySampleView: View {
     
     init(
         _ title: LocalizedStringKey? = nil,
-        sampleType: MHCQuantitySampleType
+        sampleType: SampleType<HKQuantitySample>
     ) {
         self.init(
             title: title,
@@ -134,7 +130,7 @@ struct SaveQuantitySampleView: View {
     
     init(
         _ title: LocalizedStringKey? = nil,
-        sampleType: MHCQuantitySampleType,
+        sampleType: SampleType<HKQuantitySample>,
         isDefaultSaveAllowedToFail: Bool,
         completionHandler: @MainActor @escaping (QuantitySample) -> Void
     ) {
@@ -151,35 +147,23 @@ struct SaveQuantitySampleView: View {
         guard let value else {
             return nil
         }
-        switch sampleType {
-        case .healthKit(let sampleType):
-            // The user typed the value in, and the date picker reads the entered time in the current time zone.
-            var metadata: [String: Any] = [
-                HKMetadataKeyTimeZone: TimeZone.current.identifier,
-                HKMetadataKeyWasUserEntered: true
-            ]
-            if sampleType == .bloodGlucose, let bloodGlucoseMealTime {
-                metadata[HKMetadataKeyBloodGlucoseMealTime] = bloodGlucoseMealTime.rawValue
-            }
-            return .healthKit([
-                HKQuantitySample(
-                    type: sampleType.hkSampleType,
-                    quantity: HKQuantity(unit: unit, doubleValue: value),
-                    start: date,
-                    end: date,
-                    metadata: metadata
-                )
-            ])
-        case .custom(let sampleType):
-            return .custom(QuantitySample(
-                id: UUID(),
-                sampleType: .custom(sampleType),
-                unit: unit,
-                value: value,
-                startDate: date,
-                endDate: date
-            ))
+        // The user typed the value in, and the date picker reads the entered time in the current time zone.
+        var metadata: [String: Any] = [
+            HKMetadataKeyTimeZone: TimeZone.current.identifier,
+            HKMetadataKeyWasUserEntered: true
+        ]
+        if healthKitSampleType == .bloodGlucose, let bloodGlucoseMealTime {
+            metadata[HKMetadataKeyBloodGlucoseMealTime] = bloodGlucoseMealTime.rawValue
         }
+        return .healthKit([
+            HKQuantitySample(
+                type: healthKitSampleType.hkSampleType,
+                quantity: HKQuantity(unit: unit, doubleValue: value),
+                start: date,
+                end: date,
+                metadata: metadata
+            )
+        ])
     }
 }
 

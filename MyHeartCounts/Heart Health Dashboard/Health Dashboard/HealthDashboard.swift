@@ -47,8 +47,12 @@ func healthDashboardComponentView(
         } else {
             EmptyView()
         }
-    case .firebase(let sampleType):
-        DefaultHealthDashboardTile(queryInput: .firestore(sampleType), config: config, accessory: accessory)
+    case .custom(let sampleType):
+        if let metric = HealthStatsMetric(sampleType) {
+            DefaultHealthDashboardTile(queryInput: .statsDocuments(metric), config: config, accessory: accessory)
+        } else {
+            DefaultHealthDashboardTile(queryInput: .firestore(sampleType), config: config, accessory: accessory)
+        }
     case .healthKit(.category(.sleepAnalysis)):
         LargeSleepAnalysisTile(timeRange: config.timeRange, accessory: .init(accessory))
     case .healthKit(.correlation(.bloodPressure)):

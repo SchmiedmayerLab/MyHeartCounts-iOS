@@ -15,9 +15,9 @@ import MyHeartCountsShared
 
 /// A questionnaire through which the participant enters a value on the Heart Health Dashboard, generated in the participant's units.
 ///
-/// The app uploads the response like any other questionnaire response. The server then extracts the entered values from it:
-/// blood pressure, blood glucose readings, weight, height, and BMI into the stats documents, and LDL cholesterol and HbA1c
-/// into `HealthObservations_*` documents. The dashboard reads them from there, on iOS and on Android alike.
+/// The app uploads the response like any other questionnaire response. The server then extracts the entered values from it
+/// (blood pressure, blood glucose readings, HbA1c, weight, height, BMI, and LDL cholesterol) into the stats documents.
+/// The dashboard reads them from there, on iOS and on Android alike.
 ///
 /// Values of HealthKit types are also saved into the Health app (see ``healthKitSamples(from:questionnaireResponseID:)``).
 /// These samples carry the response's id under ``HKObject/questionnaireResponseIDMetadataKey``, which makes
