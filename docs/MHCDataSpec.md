@@ -104,12 +104,20 @@ SPDX-License-Identifier: MIT
 - For questionnaires: in addition to creating a FHIR resource representing the questionnaire response as a whole, the app also extracts supported quantity values from questionnaire responses and writes them to HealthKit, triggering the regular HealthKit ingestion pipeline (see below)
   - This is currently the case for the "Heart Risk" questionnaire, which contains questions collecting values for blood pressure and blood glucose
   - The system is extensible and should be updated to cover additional questionnaires as well, where possible
+- Data entered on the Heart Health Dashboard is collected as questionnaire responses as well:
+  - the score tiles (Diet, Mental Well-Being, Nicotine Exposure) present the study bundle's questionnaires
+  - the measurement tiles (blood pressure, blood glucose and HbA1c, BMI, LDL cholesterol) present questionnaires the app generates in the participant's units (`DashboardEntryQuestionnaire`), with the canonical URLs `https://myheartcounts.stanford.edu/fhir/survey/dashboardEntry/{bloodPressure,bloodGlucose,bodyMassIndex,bloodLipids}`
+  - the server extracts the entered values from these responses (see [Server-Written Data](#server-written-data)), which puts them on the dashboard on iOS and Android alike
 
 
 ### Custom Quantity Samples
-- MHC supports data entry (via the dashboard) for quantity sample types not supported by HealthKit
-  - (It also supports data entry for HealthKit-supported quantity sample types; in these cases the entered data simply gets saved into HealthKit and ptocessed via the pipeline described below)
-- Custom quantity values (i.e., blood lipids / LDL cholesterol, and HbA1c) are encoded as FHIR [Observation][R4Observation]s and written directly into firestore, as individual documents at `/users/{uid}/HealthObservations_{sampleTypeId}/{uuid}` (with the document id being the observation's id)uploaded using the same pipeline as regular HealthKit samples
+- MHC supports data entry (via the dashboard entry questionnaires, see above) for quantity sample types not supported by HealthKit: LDL cholesterol and HbA1c
+  - The server extracts these values from the questionnaire responses and writes them as FHIR [Observation][R4Observation]s into firestore, as individual documents at `/users/{uid}/HealthObservations_{sampleTypeId}/{id}`, with the document id being the observation's id, which is derived from the response's id
+  - The Heart Risk questionnaire's LDL and HbA1c answers land in the same collections
+  - Builds before the dashboard entry questionnaires wrote these documents directly from the app
+- For the HealthKit-supported types entered on the dashboard (blood pressure, blood glucose readings, weight, height, BMI), the server writes the entered values into the stats documents, under the `questionnaire` source (see [User Data Statistics](#user-data-statistics))
+  - The app also saves them into HealthKit, unless it may not write the types or the participant chooses not to, from where they get collected and uploaded via the regular pipeline described below
+  - These HealthKit samples carry the questionnaire response's id in the `MHCQuestionnaireResponseID` metadata key; the HealthKit stats writer skips samples with that key, so that each entered value appears in the stats documents once
 
 
 ### HealthKit
@@ -423,6 +431,7 @@ Not all data in the user's firestore tree is written by the app; the backend als
   - Mental Well-Being (WHO-5) score → `HealthObservations_MHCCustomSampleTypeWHO5Score`
   - Nicotine Exposure score → `HealthObservations_MHCCustomSampleTypeNicotineExposure`
   - LDL values parsed from the Heart Risk questionnaire → `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement`
+  - Values entered through the dashboard entry questionnaires → the stats documents' `questionnaire` source (blood pressure, blood glucose readings, weight, height, BMI), `HealthObservations_MHCCustomSampleTypeBloodLipidMeasurement` (LDL), and `HealthObservations_MHCCustomSampleTypeBloodGlucoseA1c` (HbA1c). Handling a response again changes nothing, and deleting a response's document removes what was extracted from it
   - I.e.: the score collections the dashboard reads (see below) are populated by the server, not by the app
   - Note: since the trigger runs on every write, re-writing a questionnaire response produces an additional score observation
 - Nudge notifications: the backend plans nudges into `/users/{uid}/notificationBacklog`, delivers them via FCM, and archives each result (incl. delivery status) into `/users/{uid}/notificationHistory`
@@ -560,7 +569,7 @@ For example, this complete document at `/users/{uid}/stats/steps/months/2026-08`
 
 The `version` and `metric` fields describe the whole monthly document. The source map groups contributions within that document, and each array element is an individual entry with the fields defined below. Examples labeled as individual entries omit this outer wrapper.
 
-Source identifiers are strings. The current HealthKit writer uses `com.apple.HealthKit`; external source names such as `fitbit` in the examples are illustrative, not a claim that those integrations currently write stats documents. The source key identifies a contribution to the dataset, not necessarily a single physical device or an independent set of underlying observations.
+Source identifiers are strings. The current HealthKit writer uses `com.apple.HealthKit`. The server writes the values participants enter through the dashboard entry questionnaires under `questionnaire`, in the individual-sample entry shapes (blood glucose readings with `userEntered: true`), with timestamps in the participant's local UTC offset; the HealthKit writer skips the HealthKit samples the app saves for these entries. External source names such as `fitbit` in the examples are illustrative, not a claim that those integrations currently write stats documents. The source key identifies a contribution to the dataset, not necessarily a single physical device or an independent set of underlying observations.
 
 Storage preserves each source's contribution separately. A HealthKit refresh replaces only the `com.apple.HealthKit` array for that metric and month, preserving other sources. Confirmed deletions can clear that array; an empty read without deletion evidence does not erase existing data, and clearing a missing month does not create an empty document. Selection, gap filling, and compatible merging happen on reads; they do not rewrite the stored source arrays.
 

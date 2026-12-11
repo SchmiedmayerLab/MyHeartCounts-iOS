@@ -251,6 +251,16 @@
         }
       }
     },
+    "My Heart Counts isn't allowed to save this data in the Health app. What you enter here still appears on your dashboard and is shared with the study. You can change this in the iOS Settings app, under Privacy & Security → Health → My Heart Counts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Heart Counts no tiene permiso para guardar estos datos en la app Salud. Lo que ingrese aquí aparecerá igualmente en su panel y se compartirá con el estudio. Puede cambiar esto en la app Configuración de iOS, en Privacidad y seguridad → Salud → My Heart Counts."
+          }
+        }
+      }
+    },
     "Needs a blood glucose reading or HbA1c value" : {
       "localizations" : {
         "es" : {
@@ -311,12 +321,32 @@
         }
       }
     },
+    "Weight and Height" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peso y altura"
+          }
+        }
+      }
+    },
     "What would you like to enter?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Qué desea ingresar?"
+          }
+        }
+      }
+    },
+    "What you enter always appears on your dashboard and is shared with the study." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ingrese siempre aparecerá en su panel y se compartirá con el estudio."
           }
         }
       }

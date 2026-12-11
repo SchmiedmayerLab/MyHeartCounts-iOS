@@ -25,19 +25,15 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         XCTAssert(app.navigationBars["Body Mass Index"].buttons["Add Data"].waitForExistence(timeout: 2))
         app.navigationBars["Body Mass Index"].buttons["Add Data"].tap()
         
-        XCTAssert(app.navigationBars["Enter BMI"].waitForExistence(timeout: 2))
-        app.segmentedControls.buttons["BMI"].tap()
+        XCTAssert(questionnaire.waitUntilPresented())
+        questionnaire.question("bmi-input-mode").select("Body Mass Index")
+        XCTAssert(questionnaire.question("bmi").waitUntilAsked())
+        try questionnaire.question("bmi").enterNumber(Double(value))
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
         
-        let doneButton = app.navigationBars["Enter BMI"].buttons["Save"]
-        XCTAssertFalse(doneButton.isEnabled)
-        let textField = app.textFields["QuantityDataEntry:Body Mass Index"]
-        XCTAssert(textField.waitForExistence(timeout: 2))
-        textField.tap()
-        textField.typeText("\(value)")
-        XCTAssert(doneButton.wait(for: \.isEnabled, toEqual: true, timeout: 1))
-        doneButton.tap()
-        
-        XCTAssert(app.staticTexts["Most Recent Sample: \(value)"].waitForExistence(timeout: 5))
+        // the server extracts the entered value into the stats documents
+        XCTAssert(app.staticTexts["Most Recent Sample: \(value)"].waitForExistence(timeout: 10))
     }
     
     
@@ -50,16 +46,12 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         app.buttons["Body Mass Index"].tap()
         app.navigationBars["Body Mass Index"].buttons["Add Data"].tap()
         
-        let weightTextField = app.textFields["QuantityDataEntry:Weight"]
-        weightTextField.tap()
-        weightTextField.typeText("67")
-        
-        let heightTextField = app.textFields["QuantityDataEntry:Height"]
-        heightTextField.tap()
-        heightTextField.typeText("186")
-        
-        app.navigationBars["Enter BMI"].buttons["Save"].tap()
-        XCTAssert(app.staticTexts.element(matching: "label MATCHES %@", "Most Recent Sample: 19.37").waitForExistence(timeout: 5))
+        XCTAssert(questionnaire.waitUntilPresented())
+        try questionnaire.question("weight").enterNumber(67)
+        try questionnaire.question("height").enterNumber(186)
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
+        XCTAssert(app.staticTexts.element(matching: "label MATCHES %@", "Most Recent Sample: 19.37").waitForExistence(timeout: 10))
     }
     
     
@@ -72,30 +64,13 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         app.buttons["Body Mass Index"].tap()
         app.navigationBars["Body Mass Index"].buttons["Add Data"].tap()
         
-        let weightTextField = app.textFields["QuantityDataEntry:Weight"]
-        weightTextField.tap()
-        weightTextField.typeText("147.7")
-        
-        app.staticTexts["MHC:HeightRow"].tap()
-        let feetPicker = app.pickers["FeetPicker"].pickerWheels.element
-        let inchesPicker = app.pickers["InchesPicker"].pickerWheels.element
-        XCTAssert(feetPicker.waitForExistence(timeout: 2))
-        XCTAssert(inchesPicker.waitForExistence(timeout: 2))
-        func setPicker(_ picker: XCUIElement, to value: String) {
-            for _ in 0..<7 {
-                picker.adjust(toPickerWheelValue: value)
-                sleep(for: .seconds(0.5))
-                if picker.value as? String == value {
-                    return
-                }
-            }
-        }
-        setPicker(feetPicker, to: "6 ft")
-        setPicker(inchesPicker, to: "1 in")
-        XCTAssert(app.staticTexts["Height, 6‘ 1“"].waitForExistence(timeout: 2))
-        
-        app.navigationBars["Enter BMI"].buttons["Save"].tap()
-        XCTAssert(app.staticTexts.element(matching: "label MATCHES %@", "Most Recent Sample: 19.49").waitForExistence(timeout: 5))
+        XCTAssert(questionnaire.waitUntilPresented())
+        try questionnaire.question("weight").enterNumber(147.7)
+        try questionnaire.question("height-feet").enterNumber(6)
+        try questionnaire.question("height-inches").enterNumber(1)
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
+        XCTAssert(app.staticTexts.element(matching: "label MATCHES %@", "Most Recent Sample: 19.49").waitForExistence(timeout: 10))
     }
     
     
@@ -107,12 +82,11 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         app.buttons["LDL Cholesterol"].tap()
         app.navigationBars["LDL Cholesterol"].buttons["Add Data"].tap()
         
-        let textField = app.textFields["QuantityDataEntry:LDL Cholesterol"]
-        XCTAssert(textField.waitForExistence(timeout: 2))
-        textField.typeText("\(value)")
-        
-        app.navigationBars["Enter LDL Cholesterol"].buttons["Save"].tap()
-        XCTAssert(app.staticTexts["Most Recent Sample: \(value) mg/dL"].waitForExistence(timeout: 4))
+        XCTAssert(questionnaire.waitUntilPresented())
+        try questionnaire.question("ldl").enterNumber(Double(value))
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
+        XCTAssert(app.staticTexts["Most Recent Sample: \(value) mg/dL"].waitForExistence(timeout: 10))
     }
     
     
@@ -145,7 +119,7 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         try launchAppAndEnrollIntoStudy()
         goToTab(.heartHealth)
         // two components, so that the nicotine response is the third one, which makes the overall score appear
-        enterBMIAndLDLCholesterol()
+        try enterBMIAndLDLCholesterol()
 
         // entering the samples scrolled the dashboard down, which unloads the score card's list cell
         let dashboardScore = app.buttons["MHC:OverallScore"]
@@ -225,16 +199,13 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         XCTAssert(app.navigationBars["Blood Pressure"].waitForExistence(timeout: 2))
         app.navigationBars["Blood Pressure"].buttons["Add Data"].tap()
         
-        XCTAssert(app.navigationBars["Enter Blood Pressure"].waitForExistence(timeout: 2))
+        XCTAssert(questionnaire.waitUntilPresented())
+        try questionnaire.question("systolic").enterNumber(Double(systolic))
+        try questionnaire.question("diastolic").enterNumber(Double(diastolic))
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
         
-        app.textFields["QuantityDataEntry:Systolic Blood Pressure"].tap()
-        app.textFields["QuantityDataEntry:Systolic Blood Pressure"].typeText("\(systolic)")
-        app.textFields["QuantityDataEntry:Diastolic Blood Pressure"].tap()
-        app.textFields["QuantityDataEntry:Diastolic Blood Pressure"].typeText("\(diastolic)")
-        
-        app.navigationBars["Enter Blood Pressure"].buttons["Save"].tap()
-        
-        XCTAssert(app.staticTexts["Most Recent Sample: \(systolic) over \(diastolic)"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Most Recent Sample: \(systolic) over \(diastolic)"].waitForExistence(timeout: 10))
     }
     
     
@@ -244,55 +215,22 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         
         app.buttons["Blood Pressure"].tap()
         app.navigationBars["Blood Pressure"].buttons["Add Data"].tap()
+        XCTAssert(questionnaire.waitUntilPresented())
         
-        let systolicErrorMessage = app.staticTexts["Only values from 60 to 250 are allowed"]
-        let diastolicErrorMessage = app.staticTexts["Only values from 30 to 150 are allowed"]
+        // systolic values must be within 60...250, diastolic values within 30...150
+        try questionnaire.question("systolic").enterNumber(50)
+        try questionnaire.question("diastolic").enterNumber(80)
+        XCTAssertFalse(questionnaire.waitUntilReadiness(.ready, timeout: 2))
+        try questionnaire.question("systolic").element.textFields.firstMatch.clear()
+        try questionnaire.question("systolic").enterNumber(120)
+        XCTAssert(questionnaire.waitUntilReadiness(.ready))
         
-        let systolicTextField = app.textFields["QuantityDataEntry:Systolic Blood Pressure"]
-        let diastolicTextField = app.textFields["QuantityDataEntry:Diastolic Blood Pressure"]
-        
-        XCTAssertFalse(systolicErrorMessage.exists)
-        XCTAssertFalse(diastolicErrorMessage.exists)
-        
-        XCTAssertFalse(systolicErrorMessage.exists)
-        systolicTextField.tap()
-        systolicTextField.typeText("50")
-        XCTAssert(systolicErrorMessage.waitForExistence(timeout: 1))
-        try systolicTextField.delete(count: 2, options: .skipTextFieldSelection)
-        XCTAssert(systolicErrorMessage.waitForNonExistence(timeout: 1))
-        systolicTextField.typeText("75")
-        XCTAssertFalse(systolicErrorMessage.exists)
-        try systolicTextField.delete(count: 2, options: .skipTextFieldSelection)
-        systolicTextField.typeText("100")
-        XCTAssert(systolicErrorMessage.waitForNonExistence(timeout: 1))
-        systolicTextField.typeText("0")
-        XCTAssert(systolicErrorMessage.waitForExistence(timeout: 1))
-        
-        XCTAssertFalse(diastolicErrorMessage.exists)
-        diastolicTextField.tap()
-        diastolicTextField.typeText("20")
-        XCTAssert(diastolicErrorMessage.waitForExistence(timeout: 1))
-        try diastolicTextField.delete(count: 2, options: .skipTextFieldSelection)
-        XCTAssert(diastolicErrorMessage.waitForNonExistence(timeout: 1))
-        diastolicTextField.typeText("75")
-        XCTAssertFalse(diastolicErrorMessage.exists)
-        try diastolicTextField.delete(count: 2, options: .skipTextFieldSelection)
-        diastolicTextField.typeText("100")
-        XCTAssert(diastolicErrorMessage.waitForNonExistence(timeout: 1))
-        diastolicTextField.typeText("0")
-        XCTAssert(diastolicErrorMessage.waitForExistence(timeout: 1))
-        
-        systolicTextField.tap()
-        systolicTextField.typeKey(.rightArrow, modifierFlags: .alternate)
-        systolicTextField.typeKey(.rightArrow, modifierFlags: .alternate)
-        try systolicTextField.delete(count: 5, options: .skipTextFieldSelection)
-        XCTAssert(systolicErrorMessage.waitForNonExistence(timeout: 2))
-        
-        diastolicTextField.tap()
-        diastolicTextField.typeKey(.rightArrow, modifierFlags: .alternate)
-        diastolicTextField.typeKey(.rightArrow, modifierFlags: .alternate)
-        try diastolicTextField.delete(count: 5, options: .skipTextFieldSelection)
-        XCTAssert(diastolicErrorMessage.waitForNonExistence(timeout: 2))
+        try questionnaire.question("diastolic").element.textFields.firstMatch.clear()
+        try questionnaire.question("diastolic").enterNumber(160)
+        XCTAssertFalse(questionnaire.waitUntilReadiness(.ready, timeout: 2))
+        try questionnaire.question("diastolic").element.textFields.firstMatch.clear()
+        try questionnaire.question("diastolic").enterNumber(80)
+        XCTAssert(questionnaire.waitUntilReadiness(.ready))
     }
     
     
@@ -320,32 +258,29 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
 
 extension HealthDashboardTests {
     /// Enters a BMI and an LDL cholesterol sample via the dashboard tiles, and returns to the dashboard.
-    private func enterBMIAndLDLCholesterol() {
+    private func enterBMIAndLDLCholesterol() throws {
         XCTAssert(app.buttons["Body Mass Index"].waitForExistence(timeout: 2))
         app.buttons["Body Mass Index"].tap()
         XCTAssert(app.navigationBars["Body Mass Index"].buttons["Add Data"].waitForExistence(timeout: 2))
         app.navigationBars["Body Mass Index"].buttons["Add Data"].tap()
-        XCTAssert(app.navigationBars["Enter BMI"].waitForExistence(timeout: 2))
-        app.segmentedControls.buttons["BMI"].tap()
-        let bmiTextField = app.textFields["QuantityDataEntry:Body Mass Index"]
-        XCTAssert(bmiTextField.waitForExistence(timeout: 2))
-        bmiTextField.tap()
-        bmiTextField.typeText("23")
-        let saveBMIButton = app.navigationBars["Enter BMI"].buttons["Save"]
-        XCTAssert(saveBMIButton.wait(for: \.isEnabled, toEqual: true, timeout: 1))
-        saveBMIButton.tap()
-        XCTAssert(app.staticTexts["Most Recent Sample: 23"].waitForExistence(timeout: 5))
+        XCTAssert(questionnaire.waitUntilPresented())
+        questionnaire.question("bmi-input-mode").select("Body Mass Index")
+        XCTAssert(questionnaire.question("bmi").waitUntilAsked())
+        try questionnaire.question("bmi").enterNumber(23)
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
+        XCTAssert(app.staticTexts["Most Recent Sample: 23"].waitForExistence(timeout: 10))
         app.navigationBars["Body Mass Index"].buttons["Close"].tap()
 
         XCTAssert(app.buttons["LDL Cholesterol"].waitForExistence(timeout: 2))
         app.buttons["LDL Cholesterol"].tap()
         XCTAssert(app.navigationBars["LDL Cholesterol"].buttons["Add Data"].waitForExistence(timeout: 2))
         app.navigationBars["LDL Cholesterol"].buttons["Add Data"].tap()
-        let ldlTextField = app.textFields["QuantityDataEntry:LDL Cholesterol"]
-        XCTAssert(ldlTextField.waitForExistence(timeout: 2))
-        ldlTextField.typeText("100")
-        app.navigationBars["Enter LDL Cholesterol"].buttons["Save"].tap()
-        XCTAssert(app.staticTexts["Most Recent Sample: 100 mg/dL"].waitForExistence(timeout: 4))
+        XCTAssert(questionnaire.waitUntilPresented())
+        try questionnaire.question("ldl").enterNumber(100)
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
+        XCTAssert(app.staticTexts["Most Recent Sample: 100 mg/dL"].waitForExistence(timeout: 10))
         app.navigationBars["LDL Cholesterol"].buttons["Close"].tap()
     }
 }

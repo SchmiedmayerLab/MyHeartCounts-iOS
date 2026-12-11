@@ -54,6 +54,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Disease QOL survey: the two "Select all that apply" questions now accept more than one answer.
 - UK study: fixed the postcode, NHS number and CHI number in the demographics often not being saved (for example when typed quickly, pasted, or filled in with AutoFill), and saved ones showing up empty when the form is opened again.
 - HealthKit data (new and historical samples, and deletions) now uploads as zip archives, like SensorKit and clinical records. Each archive holds the FHIR Bundle and a summary of the batch (sample type, number of samples, time span).
+- Heart Health dashboard: blood pressure, blood glucose, HbA1c, BMI and LDL are now entered through short questionnaires, like the diet, mental wellbeing and nicotine tiles. Entered values now appear on the dashboard also when they aren't saved to the Health app.
 
 
 ## 4.0.7 (2026-08-08)
