@@ -103,6 +103,36 @@
         }
       }
     },
+    "Delete" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        }
+      }
+    },
+    "Delete Entry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar registro"
+          }
+        }
+      }
+    },
+    "Delete This Entry?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar este registro?"
+          }
+        }
+      }
+    },
     "Enter Blood Glucose" : {
       "localizations" : {
         "es" : {
@@ -291,12 +321,32 @@
         }
       }
     },
+    "No Entries" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin registros"
+          }
+        }
+      }
+    },
     "One question" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una pregunta"
+          }
+        }
+      }
+    },
+    "Show All Entries" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todos los registros"
           }
         }
       }
@@ -311,12 +361,42 @@
         }
       }
     },
+    "The value will be removed from your dashboard and from the Health app. The data you share with the study keeps a record of it, marked as deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor se eliminará de su panel y de la app Salud. Los datos que comparte con el estudio conservarán un registro, marcado como eliminado."
+          }
+        }
+      }
+    },
+    "The value will be removed from your dashboard. The data you share with the study keeps a record of it, marked as deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor se eliminará de su panel. Los datos que comparte con el estudio conservarán un registro, marcado como eliminado."
+          }
+        }
+      }
+    },
     "Unspecified" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin especificar"
+          }
+        }
+      }
+    },
+    "Values you entered with an earlier version of My Heart Counts aren't listed here. If they're in the Health app, you can delete them there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los valores que ingresó con una versión anterior de My Heart Counts no aparecen aquí. Si están en la app Salud, puede eliminarlos allí."
           }
         }
       }
@@ -357,6 +437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su nivel promedio de glucosa en sangre de los últimos 2 a 3 meses, medido en un análisis de laboratorio."
+          }
+        }
+      }
+    },
+    "Your Entries" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus registros"
           }
         }
       }

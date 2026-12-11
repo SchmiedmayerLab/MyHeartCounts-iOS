@@ -88,8 +88,43 @@ class HealthDashboardTests: MHCTestCase, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilDismissed())
         XCTAssert(app.staticTexts["Most Recent Sample: \(value) mg/dL"].waitForExistence(timeout: 10))
     }
-    
-    
+
+
+    func testDeleteDashboardEntry() throws {
+        let value = Int.random(in: 30..<400)
+
+        try launchAppAndEnrollIntoStudy()
+        goToTab(.heartHealth)
+        app.buttons["LDL Cholesterol"].tap()
+        app.navigationBars["LDL Cholesterol"].buttons["Add Data"].tap()
+
+        XCTAssert(questionnaire.waitUntilPresented())
+        try questionnaire.question("ldl").enterNumber(Double(value))
+        questionnaire.submit()
+        XCTAssert(questionnaire.waitUntilDismissed())
+        let mostRecentSample = app.staticTexts["Most Recent Sample: \(value) mg/dL"]
+        XCTAssert(mostRecentSample.waitForExistence(timeout: 10))
+
+        // the detail view lists the entry, from its questionnaire response
+        let entry = app.descendants(matching: .any)
+            .matching(identifier: "MHC:DashboardEntry")
+            .element(matching: NSPredicate(format: "label BEGINSWITH %@", "\(value) mg/dL"))
+        XCTAssert(entry.waitForExistence(timeout: 5))
+        if !entry.isHittable {
+            app.swipeUp()
+        }
+        entry.swipeLeft()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: 2))
+        app.buttons["Delete"].tap()
+        XCTAssert(app.buttons["Delete Entry"].waitForExistence(timeout: 2))
+        app.buttons["Delete Entry"].tap()
+
+        // the entry disappears right away; the server then removes its value from the dashboard
+        XCTAssert(entry.waitForNonExistence(timeout: 5))
+        XCTAssert(mostRecentSample.waitForNonExistence(timeout: 10))
+    }
+
+
     func testNicotineExposureQuestionnaire() throws {
         try launchAppAndEnrollIntoStudy()
         goToTab(.heartHealth)
