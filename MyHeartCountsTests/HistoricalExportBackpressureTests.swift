@@ -64,7 +64,7 @@ struct HistoricalExportBackpressureTests {
         let sleeps = Recorded<Duration>()
         let backpressure = backpressure(
             pending: SequencedReadings(Self.gigabyte - 1),
-            available: SequencedReadings(Self.gigabyte),
+            available: SequencedReadings(3 * Self.gigabyte),
             sleeps: sleeps
         )
 
@@ -92,7 +92,7 @@ struct HistoricalExportBackpressureTests {
         let sleeps = Recorded<Duration>()
         let backpressure = backpressure(
             pending: SequencedReadings(0),
-            available: SequencedReadings(100_000_000, Self.gigabyte - 1, Self.gigabyte),
+            available: SequencedReadings(100_000_000, 3 * Self.gigabyte - 1, 3 * Self.gigabyte),
             sleeps: sleeps
         )
 

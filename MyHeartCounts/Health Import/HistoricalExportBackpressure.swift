@@ -28,8 +28,8 @@ struct HistoricalExportBackpressure: Sendable {
 
     /// The default for ``maximumPendingUploadSize``: 1 GB, about 5 million samples.
     static let defaultMaximumPendingUploadSize: Int64 = 1_000_000_000
-    /// The default for ``minimumAvailableCapacity``: 1 GB.
-    static let defaultMinimumAvailableCapacity: Int64 = 1_000_000_000
+    /// The default for ``minimumAvailableCapacity``: 3 GB.
+    static let defaultMinimumAvailableCapacity: Int64 = 3_000_000_000
 
     /// The export waits while the historical uploads hold at least this many bytes of staged, not yet uploaded files.
     var maximumPendingUploadSize: Int64 = Self.defaultMaximumPendingUploadSize

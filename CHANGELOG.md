@@ -57,7 +57,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Heart Health dashboard: blood pressure, blood glucose, HbA1c, BMI and LDL are now entered through short questionnaires, like the diet, mental wellbeing and nicotine tiles. Entered values now appear on the dashboard also when they aren't saved to the Health app.
 - Heart Health dashboard: LDL and HbA1c values, including those from the Heart Risk questionnaire and those entered in earlier app versions, now come from the server's monthly health statistics, like the other measurements. A Heart Risk answer no longer shows up twice.
 - Heart Health dashboard: the blood pressure, blood glucose, BMI and LDL details now list the entered values. Deleting one (swipe left) removes it from the dashboard and the Health app, e.g. to fix a mistyped value.
-- Older Health data: processing now pauses while 1 GB or more of it is still waiting to be uploaded, or while the phone has less than 1 GB of storage left, and continues by itself once the uploads have caught up or space is free again. Nothing is skipped.
+- Older Health data: processing now pauses while 1 GB or more of it is still waiting to be uploaded, or while the phone has less than 3 GB of storage left, and continues by itself once the uploads have caught up or space is free again. Nothing is skipped.
 
 
 ## 4.0.7 (2026-08-08)
