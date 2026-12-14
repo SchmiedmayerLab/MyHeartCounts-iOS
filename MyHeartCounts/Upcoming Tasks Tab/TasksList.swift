@@ -174,9 +174,20 @@ struct TasksList: View {
                 }
             }
         case .missed:
-            MissedEventsQuery(effectiveTimeRange) { events in
+            if let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
+                MissedEventsQuery(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
+                    Impl(
+                        events: events,
+                        showFallbackTasks: false,
+                        eventGroupingConfig: eventGroupingConfig,
+                        noTasksMessageLabels: noTasksMessageLabels
+                    ) {
+                        handleAction($0)
+                    }
+                }
+            } else {
                 Impl(
-                    events: events,
+                    events: [],
                     showFallbackTasks: false,
                     eventGroupingConfig: eventGroupingConfig,
                     noTasksMessageLabels: noTasksMessageLabels
@@ -362,8 +373,8 @@ extension TasksList {
             content(events)
         }
         
-        init(_ timeRange: Range<Date>, @ViewBuilder content: @escaping @MainActor ([Event]) -> Content) {
-            _events = .init(in: timeRange)
+        init(_ timeRange: Range<Date>, dateOfEnrollment: Date, @ViewBuilder content: @escaping @MainActor ([Event]) -> Content) {
+            _events = .init(in: timeRange, dateOfEnrollment: dateOfEnrollment)
             self.content = content
         }
     }
