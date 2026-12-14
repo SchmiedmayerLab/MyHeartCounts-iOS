@@ -7,6 +7,8 @@
 //
 
 import Foundation
+import GroveScheduler
+import GroveStudy
 import GroveViews
 import SFSafeSymbols
 import SwiftUI
@@ -17,8 +19,8 @@ struct HomeTab: RootViewTab {
     static var tabTitle: LocalizedStringResource { "Home" }
     static var tabSymbol: SFSymbol { .heart }
     
-    @MissedEventQuery(in: TasksList.effectiveTimeRange(for: .weeks(2), cal: .current))
-    private var missedEvents
+    @Environment(StudyManager.self)
+    private var studyManager
     
     @DailyNudge private var dailyNudge
     
@@ -61,33 +63,8 @@ struct HomeTab: RootViewTab {
     }
     
     @ViewBuilder private var missedEventsSection: some View {
-        if !missedEvents.isEmpty {
-            Section {
-                NavigationLink {
-                    Form {
-                        TasksList(
-                            mode: .missed,
-                            timeRange: .weeks(2),
-                            headerConfig: .custom("Missed Tasks", subtitle: "Past 2 Weeks"),
-                            eventGroupingConfig: .byDay,
-                            noTasksMessageLabels: .init(title: "No Missed Tasks")
-                        )
-                    }
-                    .navigationTitle("Missed Tasks")
-                    .navigationBarTitleDisplayMode(.inline)
-                } label: {
-                    let numMissedTasks = missedEvents.count
-                    Label(symbol: .calendar) {
-                        VStack(alignment: .leading) {
-                            Text("Missed Tasks")
-                                .fontWeight(.medium)
-                            Text("\(numMissedTasks) missed tasks in the past 2 weeks")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
+        if let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
+            MissedEventsSection(dateOfEnrollment: dateOfEnrollment)
         }
     }
     
@@ -100,6 +77,48 @@ struct HomeTab: RootViewTab {
                     Image(systemSymbol: .arrowUpRightSquare)
                 }
             }
+        }
+    }
+}
+
+
+extension HomeTab {
+    private struct MissedEventsSection: View {
+        @MissedEventQuery private var missedEvents: [Event]
+        
+        var body: some View {
+            if !missedEvents.isEmpty {
+                Section {
+                    NavigationLink {
+                        Form {
+                            TasksList(
+                                mode: .missed,
+                                timeRange: .weeks(2),
+                                headerConfig: .custom("Missed Tasks"),
+                                eventGroupingConfig: .byDay,
+                                noTasksMessageLabels: .init(title: "No Missed Tasks")
+                            )
+                        }
+                        .navigationTitle("Missed Tasks")
+                        .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        let numMissedTasks = missedEvents.count
+                        Label(symbol: .calendar) {
+                            VStack(alignment: .leading) {
+                                Text("Missed Tasks")
+                                    .fontWeight(.medium)
+                                Text("\(numMissedTasks) missed tasks")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        init(dateOfEnrollment: Date) {
+            _missedEvents = .init(in: TasksList.effectiveTimeRange(for: .weeks(2), cal: .current), dateOfEnrollment: dateOfEnrollment)
         }
     }
 }

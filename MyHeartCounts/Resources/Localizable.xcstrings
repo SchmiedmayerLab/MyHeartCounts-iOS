@@ -840,7 +840,7 @@
         }
       }
     },
-    "%lld missed tasks in the past 2 weeks" : {
+    "%lld missed tasks" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -848,13 +848,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld missed task in the past 2 weeks"
+                  "value" : "%lld missed task"
                 }
               },
               "other" : {
                 "stringUnit" : {
-                  "state" : "new",
-                  "value" : "%lld missed tasks in the past 2 weeks"
+                  "state" : "translated",
+                  "value" : "%lld missed tasks"
                 }
               }
             }
@@ -866,13 +866,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld missed task in the past 2 weeks"
+                  "value" : "%lld missed task"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld missed tasks in the past 2 weeks"
+                  "value" : "%lld missed tasks"
                 }
               }
             }
@@ -884,13 +884,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tarea perdida en las últimas 2 semanas"
+                  "value" : "%lld tarea omitida"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tareas perdidas en las últimas 2 semanas"
+                  "value" : "%lld tareas omitidas"
                 }
               }
             }
@@ -7438,22 +7438,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las estadísticas de participación abarcan toda la interacción y actividad registradas desde que se inscribió por primera vez en el estudio.\n\nSu fecha de inscripción es %1$(enrollmentDate)@."
-          }
-        }
-      }
-    },
-    "Past 2 Weeks" : {
-      "localizations" : {
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Past 2 Weeks"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Últimas 2 semanas"
           }
         }
       }
