@@ -80,9 +80,11 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
             return
         }
         do {
+            // Deliberately without `requiresExternalPower`: the task already needs an unlocked device, since SensorKit can't be read while
+            // the device is locked. That rules out an overnight charge, and needing a charger on top would leave hardly any time to run.
             try backgroundTasks.register(.healthResearch(
                 id: .sensorKitProcessing,
-                options: [.requiresNetworkConnectivity, .requiresExternalPower],
+                options: [.requiresNetworkConnectivity],
                 protectionTypeOfRequiredData: .complete
             ) { [weak self] in
                 guard let self else {
@@ -94,10 +96,14 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
                 guard await UIApplication.shared.isProtectedDataAvailable else {
                     throw SensorKitProcessingError.protectedDataUnavailable
                 }
+                let allowance = await backgroundFetchAllowance()
+                guard allowance != .none else {
+                    return
+                }
                 if await standard.enableDebugSensorKitNotifications {
                     try? await self.localNotifications.send(title: "SensorKit Background Processing", body: "Task started")
                 }
-                try await fetchAndUploadNewData(.full)
+                try await fetchAndUploadNewData(allowance)
                 if await standard.enableDebugSensorKitNotifications {
                     try? await self.localNotifications.send(title: "SensorKit Background Processing", body: "Task ended")
                 }
@@ -122,19 +128,20 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
             guard !LaunchOptions.launchOptions[.disableSensorKitUpload] else {
                 return
             }
-            // Every fetch publishes new archives, so a launch only fetches if the last fetch started at least the minimum interval ago
-            // (or the clock has since been set back). The background task is exempt: iOS runs it sparingly, and a launch's fetch,
-            // which often stops early once the app is suspended, must not hold off the run that drains the backlog.
-            if let lastAttempt = LocalPreferencesStore.standard[.lastSensorKitFetchAttempt] {
-                let elapsed = Date.now.timeIntervalSince(lastAttempt)
-                guard elapsed < 0 || elapsed >= LaunchOptions.launchOptions[.sensorKitMinimumFetchInterval] else {
-                    return
-                }
+            guard Self.shouldFetchAtLaunch(
+                lastCompleteFetch: LocalPreferencesStore.standard[.lastCompleteSensorKitFetch],
+                now: .now,
+                minimumInterval: LaunchOptions.launchOptions[.sensorKitMinimumFetchInterval]
+            ) else {
+                return
             }
-            let allowance = await DeviceBattery.workAllowance(
-                lastRun: LocalPreferencesStore.standard[.lastSensorKitFetch],
-                staleness: TimeConstants.day
-            )
+            // While the app is open, the fetch also works through the backlog on battery: it only makes progress until the app gets suspended,
+            // and the high-volume sensors record far more per day than the background allowance's single batch.
+            let allowance: DeviceBattery.WorkAllowance = if await UIApplication.shared.applicationState == .background {
+                await backgroundFetchAllowance()
+            } else {
+                ProcessInfo.processInfo.isLowPowerModeEnabled ? .none : .full
+            }
             guard allowance != .none else {
                 return
             }
@@ -142,6 +149,17 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
         } catch is CancellationError {} catch {
             logger.error("Failed to fetch and upload SensorKit data: \(error)")
         }
+    }
+    
+    
+    /// How much a fetch may do while the app is in the background: everything while charging, one batch per sensor and day on battery,
+    /// and nothing in Low Power Mode.
+    @MainActor
+    private func backgroundFetchAllowance() -> DeviceBattery.WorkAllowance {
+        DeviceBattery.workAllowance(
+            lastRun: LocalPreferencesStore.standard[.lastSensorKitFetch],
+            staleness: TimeConstants.day
+        )
     }
     
     
@@ -203,7 +221,6 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
     @concurrent
     private func _fetchAndUploadNewData(_ allowance: DeviceBattery.WorkAllowance) async throws {
         try Task.checkCancellation()
-        LocalPreferencesStore.standard[.lastSensorKitFetchAttempt] = .now
         let maximumBatchesPerSensor = allowance == .limited ? 1 : nil
         let concurrencyLimit = allowance == .limited ? 1 : (ProcessInfo.isProDevice ? 3 : 1)
         var allSensorsSucceeded = true
@@ -227,9 +244,13 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
             allSensorsSucceeded = allSensorsSucceeded && chunkSucceeded
         }
         try Task.checkCancellation()
-        // A failed sensor leaves the fetch stale, so that the next battery-limited opportunity retries it.
+        // A failed sensor leaves the fetch stale, so that the next launch or battery-limited opportunity retries it.
         if allSensorsSucceeded {
             LocalPreferencesStore.standard[.lastSensorKitFetch] = .now
+            // A limited fetch stops after one batch per sensor, so it can't tell whether it drained them.
+            if allowance == .full {
+                LocalPreferencesStore.standard[.lastCompleteSensorKitFetch] = .now
+            }
         }
     }
     
@@ -383,6 +404,8 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
         guard SensorKit.isAvailable else {
             return
         }
+        // With its anchors reset, no sensor counts as drained anymore.
+        LocalPreferencesStore.standard[.lastCompleteSensorKitFetch] = nil
         var failedSensorIDs: [String] = []
         for sensor in SensorKit.mhcSensors {
             do {
@@ -415,14 +438,6 @@ final class SensorKitDataFetcher: ServiceModule, EnvironmentAccessible, @uncheck
 
 extension MHCBackgroundTasks.TaskIdentifier {
     static let sensorKitProcessing = Self("edu.stanford.MyHeartCounts.SensorKitProcessing")
-}
-
-
-extension LocalPreferenceKeys {
-    /// The last time a SensorKit fetch completed without error for every sensor.
-    static let lastSensorKitFetch = LocalPreferenceKey<Date?>("lastSensorKitFetch")
-    /// The last time a SensorKit fetch started, whether or not it then succeeded.
-    static let lastSensorKitFetchAttempt = LocalPreferenceKey<Date?>("lastSensorKitFetchAttempt")
 }
 
 
