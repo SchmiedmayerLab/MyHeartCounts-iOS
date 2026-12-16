@@ -14,11 +14,19 @@ import Testing
 
 
 private final class AccountFeatureFlagsClient: Module {
+    /// `Account` only references its service weakly, so this has to keep it alive.
+    let service: InMemoryAccountService
+    
     @Dependency(Account.self)
     var account
     
     @Dependency(AccountFeatureFlags.self)
     var featureFlags
+    
+    @MainActor
+    init() {
+        service = InMemoryAccountService()
+    }
 }
 
 
@@ -56,7 +64,7 @@ struct AccountFeatureFlagsTests {
     private func makeClient() -> AccountFeatureFlagsClient {
         let client = AccountFeatureFlagsClient()
         withDependencyResolution {
-            AccountConfiguration(service: InMemoryAccountService(), configuration: .default)
+            AccountConfiguration(service: client.service, configuration: .default)
             AccountFeatureFlags()
             client
         }
