@@ -20,7 +20,8 @@ struct FirebaseConfigLoadingTests {
         let regions: [Locale.Region] = [.unitedStates, .unitedKingdom]
         var expectedBuckets: [Locale.Region: String] = [:]
         for region in regions {
-            expectedBuckets[region] = try #require(try DeferredConfigLoading.firebaseOptions(for: .region(region)).storageBucket)
+            let bucket: String = try #require(try DeferredConfigLoading.firebaseOptions(for: .region(region)).storageBucket)
+            expectedBuckets[region] = bucket
         }
         try #require(Set(expectedBuckets.values).count == regions.count)
         try await withThrowingTaskGroup(of: (Locale.Region, String?).self) { group in
