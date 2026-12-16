@@ -274,7 +274,11 @@ extension MHCTestCase {
         case heartHealth = "Heart Health"
     }
     
-    func goToTab(_ tab: RootLevelTab, timeout: TimeInterval = 2) {
+    /// Selects a tab, waiting for the tab bar to appear if needed.
+    ///
+    /// - parameter timeout: How long to wait for the tab. The default allows for a call right after a launch: the app is already in the foreground
+    ///     while the test environment is still being set up, and the tab bar only appears once that is done.
+    func goToTab(_ tab: RootLevelTab, timeout: TimeInterval = 10) {
         let button = app.tabBars.buttons["MHC:Tab:\(tab.rawValue)"]
         XCTAssert(button.waitForExistence(timeout: timeout))
         XCTAssert(button.isEnabled)
