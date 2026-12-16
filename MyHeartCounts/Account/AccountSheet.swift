@@ -425,45 +425,54 @@ extension AccountSheet {
             }
             .accessibilityElement()
             .accessibilityIdentifier("MHC:AboutRow")
-            .sheet(isPresented: $showExtendedInfo) { // swiftlint:disable:this closure_body_length
+            .sheet(isPresented: $showExtendedInfo) {
                 NavigationStack {
-                    Form {
-                        Section {
-                            let bundle = Bundle.main
-                            LabeledContent("Version" as String, value: bundle.appVersion)
-                            LabeledContent("Build" as String, value: bundle.appBuildNumber?.description ?? "n/a")
+                    extendedInfoForm
+                        .navigationTitle("Extended Info" as String)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                DismissButton()
+                            }
                         }
-                        Section {
-                            LabeledContent("Project ID" as String, value: FirebaseApp.app()?.options.projectID ?? "n/a")
-                            LabeledContent("Account ID" as String, value: account.details?.accountId ?? "n/a")
-                            LabeledContent(
-                                "Study Variant" as String,
-                                value: DeferredConfigLoading.currentStudyVariant.effective()?.rawValue ?? "n/a"
-                            )
-                            LabeledContent("Study Backend" as String, value: DeferredConfigLoading.activeFirebaseConfig?.description ?? "n/a")
-                        }
-                        Section {
-                            LabeledContent("Study Revision (enrolled)" as String, value: enrollments.first?.studyRevision.description ?? "n/a")
-                            LabeledContent(
-                                "Study Revision (fetched)" as String,
-                                value: (try? studyBundleLoader.studyBundle?.get())?.studyDefinition.studyRevision.description ?? "n/a"
-                            )
-                            LabeledContent(
-                                "lastSignedConsentVersion" as String,
-                                value: account.details?.lastSignedConsentVersion?.description ?? "n/a"
-                            )
-                        }
-                    }
-                    .navigationTitle("Extended Info" as String)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            DismissButton()
-                        }
-                    }
                 }
                 .presentationDetents([.medium, .large])
                 .accessibilityIdentifier("MHC:AboutRow:ExtendedInfoSheet")
+            }
+        }
+
+        private var extendedInfoForm: some View {
+            Form {
+                Section {
+                    let bundle = Bundle.main
+                    LabeledContent("Version" as String, value: bundle.appVersion)
+                    LabeledContent("Build" as String, value: bundle.appBuildNumber?.description ?? "n/a")
+                }
+                Section {
+                    LabeledContent("Project ID" as String, value: FirebaseApp.app()?.options.projectID ?? "n/a")
+                    LabeledContent("Account ID" as String, value: account.details?.accountId ?? "n/a")
+                    LabeledContent(
+                        "Study Variant" as String,
+                        value: DeferredConfigLoading.currentStudyVariant.effective()?.rawValue ?? "n/a"
+                    )
+                    LabeledContent("Study Backend" as String, value: DeferredConfigLoading.activeFirebaseConfig?.description ?? "n/a")
+                    LabeledContent("Storage Bucket" as String, value: FirebaseApp.app()?.options.storageBucket ?? "n/a")
+                    LabeledContent(
+                        "Data Collection Bucket" as String,
+                        value: DeferredConfigLoading.activeDataCollectionBucket ?? "n/a (uses Storage Bucket)"
+                    )
+                }
+                Section {
+                    LabeledContent("Study Revision (enrolled)" as String, value: enrollments.first?.studyRevision.description ?? "n/a")
+                    LabeledContent(
+                        "Study Revision (fetched)" as String,
+                        value: (try? studyBundleLoader.studyBundle?.get())?.studyDefinition.studyRevision.description ?? "n/a"
+                    )
+                    LabeledContent(
+                        "lastSignedConsentVersion" as String,
+                        value: account.details?.lastSignedConsentVersion?.description ?? "n/a"
+                    )
+                }
             }
         }
     }

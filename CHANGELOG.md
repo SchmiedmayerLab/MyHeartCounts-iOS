@@ -58,6 +58,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Heart Health dashboard: LDL and HbA1c values, including those from the Heart Risk questionnaire and those entered in earlier app versions, now come from the server's monthly health statistics, like the other measurements. A Heart Risk answer no longer shows up twice.
 - Heart Health dashboard: the blood pressure, blood glucose, BMI and LDL details now list the entered values. Deleting one (swipe left) removes it from the dashboard and the Health app, e.g. to fix a mistyped value.
 - Missed Tasks: a missed survey that repeats every few months, such as GAD-7 or Activity & Fitness, now stays under Missed Tasks on the Home tab until it's due again, instead of disappearing from the app the day after it was due.
+- Account sheet: the Extended Info sheet (tap the My Heart Counts row five times) now shows which storage buckets the app uses, including the one Health and SensorKit data goes to.
 
 
 ## 4.0.7 (2026-08-08)
