@@ -22,6 +22,7 @@ import SwiftUI
 struct AlwaysAvailableTaskActions: DynamicProperty {
     @Environment(StudyManager.self) private var studyManager
     @AccountFeatureFlagQuery(.isDebugModeEnabled) private var debugModeEnabled
+    @AccountFeatureFlagQuery(.isNotClearedForPhysicalActivity) private var isNotClearedForPhysicalActivity
     
     var wrappedValue: Self {
         self
@@ -32,7 +33,11 @@ struct AlwaysAvailableTaskActions: DynamicProperty {
         // All actions we want to offer as "always available"
         let allActions: [[PerformTask.Task.Action]] = Array {
             [.ecg]
-            [.timedWalkTest(.sixMinuteWalkTest), .timedWalkTest(.twelveMinuteRunTest)]
+            if isNotClearedForPhysicalActivity {
+                [.timedWalkTest(.sixMinuteWalkTest)]
+            } else {
+                [.timedWalkTest(.sixMinuteWalkTest), .timedWalkTest(.twelveMinuteRunTest)]
+            }
             if debugModeEnabled {
                 // we offer this as a debug option, to be able to test the 6MWT, without having to wait for 6 minutes.
                 [.timedWalkTest(.init(duration: .seconds(30), kind: .walking))]

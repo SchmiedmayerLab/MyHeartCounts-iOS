@@ -53,6 +53,21 @@ extension AccountFeatureFlags.FeatureFlagDefinition {
         .launchOption(.forceEnableDebugMode),
         .localPreference(.lastSeenIsDebugModeEnabledAccountKey)
     ])
+    
+    /// Whether the participant's Par-Q+ answers don't clear them for physical activity.
+    ///
+    /// The app doesn't offer the 12-minute run test to these participants, and asks them to confirm before they start a walk test.
+    /// The backend decides who is cleared, see ``AccountDetails/parQPlusCleared``; this is `false` as long as it hasn't decided.
+    static let isNotClearedForPhysicalActivity = Self(sources: [
+        .accountDetail(\.isNotClearedForPhysicalActivity)
+    ])
+}
+
+
+extension AccountDetails {
+    fileprivate var isNotClearedForPhysicalActivity: Bool? {
+        parQPlusCleared.map { !$0 }
+    }
 }
 
 

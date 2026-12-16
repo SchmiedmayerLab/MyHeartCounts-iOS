@@ -20,6 +20,9 @@ struct PastTimedWalkTestResults: View {
     @MHCFirestoreQuery(fetching: TimedWalkingTestResult.self, timeRange: .ever)
     private var pastTests
     
+    @AccountFeatureFlagQuery(.isNotClearedForPhysicalActivity)
+    private var isNotClearedForPhysicalActivity
+    
     @PerformTask private var performTask
     
     var body: some View {
@@ -49,10 +52,9 @@ struct PastTimedWalkTestResults: View {
     }
     
     @ViewBuilder private var newTestSection: some View {
-        let tests: [TimedWalkingTestConfiguration] = [
-            .sixMinuteWalkTest,
-            .twelveMinuteRunTest
-        ]
+        let tests: [TimedWalkingTestConfiguration] = isNotClearedForPhysicalActivity
+            ? [.sixMinuteWalkTest]
+            : [.sixMinuteWalkTest, .twelveMinuteRunTest]
         ForEach(tests, id: \.self) { test in
             Button {
                 performTask(.timedWalkTest(test))

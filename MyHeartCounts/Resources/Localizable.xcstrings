@@ -43,12 +43,32 @@
         }
       }
     },
+    "Are you sure you want to take this test?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Está seguro de que desea realizar esta prueba?"
+          }
+        }
+      }
+    },
     "Based on %lld of %lld score components" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Basada en %lld de %lld componentes de la puntuación"
+          }
+        }
+      }
+    },
+    "Based on your answers to the Par-Q+ survey, you should talk to your doctor or a qualified exercise professional before becoming more physically active." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según sus respuestas al cuestionario Par-Q+, debería hablar con su médico o con un profesional del ejercicio cualificado antes de volverse más activo físicamente."
           }
         }
       }
