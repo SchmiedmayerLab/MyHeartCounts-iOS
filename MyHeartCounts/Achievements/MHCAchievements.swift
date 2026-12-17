@@ -40,6 +40,17 @@ extension Achievement.Trigger {
         id: "complete-questionnaire",
         recordingMode: .keepAll
     )
+    /// Completing any scheduled study task, including surveys and articles.
+    ///
+    /// Not used by an achievement; the Stats tab shows how many tasks were completed. The same goes for ``readArticle``.
+    static let completeTask = Self(
+        id: "complete-task",
+        recordingMode: .keepAll
+    )
+    static let readArticle = Self(
+        id: "read-article",
+        recordingMode: .keepAll
+    )
     static let complete6MinWalkTest = Self(
         id: "complete-6mwt",
         recordingMode: .keepAll

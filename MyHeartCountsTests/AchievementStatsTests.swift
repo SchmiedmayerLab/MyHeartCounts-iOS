@@ -102,6 +102,20 @@ struct AchievementStatsTests {
 
     @Test
     @MainActor
+    func repeatedlyRecordedCompletionsCountOnce() {
+        let manager = AchievementsManager()
+        for _ in 0..<2 { // the completions stored on the device are recorded again on every launch
+            manager.record(.readArticle, timestamp: date(1))
+            manager.record(.readArticle, timestamp: date(2))
+        }
+        #expect(manager.timestamps(of: .readArticle).sorted() == [date(1), date(2)])
+        #expect(manager.timestamps(of: .completeTask).isEmpty)
+        manager.disassociateFromAccount()
+        #expect(manager.timestamps(of: .readArticle).isEmpty)
+    }
+
+    @Test
+    @MainActor
     func logoutClearsProgressAndRejectsFurtherRecording() async throws {
         let manager = AchievementsManager()
         let goal = achievement(.dailyStepCount, target: 10_000)

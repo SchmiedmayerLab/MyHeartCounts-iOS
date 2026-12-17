@@ -17,6 +17,7 @@ import GroveFirestore
 import GroveFoundation
 import GroveHealthKit
 import GroveHealthKitUI
+import class GroveScheduler.Scheduler // only the class, since the module's `Task` would shadow the one from Swift
 import GroveStudy
 import MyHeartCountsShared
 import OSLog
@@ -219,9 +220,10 @@ final class AchievementsManager: ServiceModule, EnvironmentAccessible, @unchecke
     }
 
     // swiftlint:disable attributes
-    @ObservationIgnored @Application(\.logger) private var logger
+    @ObservationIgnored @Application(\.logger) var logger
     @ObservationIgnored @Dependency(Account.self) private var account: Account?
-    @ObservationIgnored @Dependency(StudyManager.self) private var studyManager: StudyManager?
+    @ObservationIgnored @Dependency(StudyManager.self) var studyManager: StudyManager?
+    @ObservationIgnored @Dependency(Scheduler.self) var scheduler
     @ObservationIgnored @Dependency(FirebaseConfiguration.self) var firebaseConfiguration
     @ObservationIgnored @Dependency(StatsStore.self) private var statsStore: StatsStore?
     @ObservationIgnored @Dependency(Lifecycle.self) private var lifecycle
@@ -247,6 +249,8 @@ final class AchievementsManager: ServiceModule, EnvironmentAccessible, @unchecke
     @MainActor private var associatedSession: TrackingSession?
     @MainActor private var healthMetricsObserver: Task<Void, Never>?
     @MainActor private var healthMetricsTimeRange: Range<Date>?
+    /// Keeps the observation set up by ``observeTaskCompletions()`` alive.
+    @ObservationIgnored @MainActor var taskCompletionsObserver: AnyObject?
 
     /// The single in-flight sync. All sync funnels through this one task, so two syncs can never
     /// interleave their read-merge-write. Cleared by the task itself (via `defer`) on completion.
@@ -286,6 +290,7 @@ final class AchievementsManager: ServiceModule, EnvironmentAccessible, @unchecke
     
     func configure() {
         Achievement.registerDefaultAchievements(with: self)
+        observeTaskCompletions()
         lifecycle.onChange(of: \.scenePhase) { [weak self] oldValue, newValue in
             guard oldValue != .active, newValue == .active else {
                 return
@@ -599,6 +604,12 @@ extension AchievementsManager {
                 }
             } catch {
                 self.logger.error("Remote changes observation failed: \(error)")
+            }
+        }
+        // this needs to load all of the enrollment's tasks, which background launches shouldn't spend their time on.
+        Lifecycle.afterFirstActivation { [weak self] in
+            if let self, isCurrent(session) {
+                recordPastTaskCompletions()
             }
         }
         try await refresh()
@@ -1172,6 +1183,14 @@ extension AchievementsManager {
     @MainActor
     func state(of achievement: Achievement) -> AchievementState {
         achievementsState.state(of: achievement)
+    }
+    
+    /// All recorded times at which a trigger was fired, including on the participant's other devices and in earlier installs of the app.
+    @MainActor
+    func timestamps(of trigger: Achievement.Trigger) -> [Date] {
+        achievementsState.triggerEvents
+            .filter { $0.triggerId == trigger.id }
+            .map(\.timestamp)
     }
 }
 

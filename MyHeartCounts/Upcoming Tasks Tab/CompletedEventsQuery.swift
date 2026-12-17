@@ -27,9 +27,14 @@ struct CompletedEventsQuery: DynamicProperty {
     
     init(enrollment: StudyEnrollment) {
         studyId = enrollment.studyId
+        _events = .init(in: Self.timeRange(for: enrollment))
+    }
+    
+    /// The time range containing all events of an enrollment that the participant could have completed by now.
+    static func timeRange(for enrollment: StudyEnrollment) -> Range<Date> {
         // includes the next 2 weeks, since the app also offers the tasks of that time range, i.e. they can be completed ahead of time.
         let upcoming = TasksList.effectiveTimeRange(for: .weeks(2), cal: .current)
         let start = min(Calendar.current.startOfDay(for: enrollment.enrollmentDate), upcoming.lowerBound)
-        _events = .init(in: start..<upcoming.upperBound)
+        return start..<upcoming.upperBound
     }
 }

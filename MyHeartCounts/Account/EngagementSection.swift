@@ -30,6 +30,9 @@ struct EngagementSection: View {
         var id: Self { self }
     }
     
+    @Environment(AchievementsManager.self)
+    private var achievementsManager
+    
     @CompletedEventsQuery private var completedEvents: [Event]
     @MHCFirestoreQuery(fetching: TimedWalkingTestResult.self, timeRange: .ever)
     private var timedWalkTests
@@ -43,9 +46,7 @@ struct EngagementSection: View {
         let completedEvents = self.completedEvents
         Section("Engagement") {
             VStack(spacing: 12) {
-                tile("Tasks Done", symbol: .checkmarkCircleFill, color: .accentColor, prompt: "Start", id: "Tasks", events: completedEvents) {
-                    destination = .tasks
-                }
+                tasksTile(completedEvents)
                 tileRow {
                     surveysTile(completedEvents)
                     articlesTile(completedEvents)
@@ -118,6 +119,20 @@ struct EngagementSection: View {
         _destination = destination
     }
     
+    private func tasksTile(_ completedEvents: [Event]) -> some View {
+        tile(
+            "Tasks Done",
+            symbol: .checkmarkCircleFill,
+            color: .accentColor,
+            prompt: "Start",
+            id: "Tasks",
+            trigger: .completeTask,
+            events: completedEvents
+        ) {
+            destination = .tasks
+        }
+    }
+    
     private func surveysTile(_ completedEvents: [Event]) -> some View {
         tile(
             "Surveys Answered",
@@ -125,6 +140,7 @@ struct EngagementSection: View {
             color: .purple,
             prompt: "Answer Survey",
             id: "Surveys",
+            trigger: .completeQuestionnaire,
             events: completedEvents.filter { $0.task.category == .questionnaire }
         ) {
             destination = .surveys
@@ -138,28 +154,35 @@ struct EngagementSection: View {
             color: .brown,
             prompt: "Read Article",
             id: "Articles",
+            trigger: .readArticle,
             events: completedEvents.filter { $0.task.category == .informational }
         ) {
             destination = .articles
         }
     }
     
-    /// - parameter events: The completed events the tile stands for, most recently completed first.
+    /// - parameter trigger: The trigger that records the activity the tile stands for. Its events are synced to Firestore.
+    /// - parameter events: The completed events on this device for the same activity.
     private func tile( // swiftlint:disable:this function_parameter_count
         _ title: LocalizedStringResource,
         symbol: SFSymbol,
         color: Color,
         prompt: LocalizedStringResource,
         id: String,
+        trigger: Achievement.Trigger,
         events: [Event],
         action: @escaping @MainActor () -> Void
     ) -> some View {
-        EngagementTile(
+        // neither source is always complete: events are missing after a reinstall, and the surveys that were answered
+        // before the app had achievements were never recorded.
+        let recorded = achievementsManager.timestamps(of: trigger)
+        let completed = events.compactMap { $0.outcome?.completionDate }
+        return EngagementTile(
             title: title,
             symbol: symbol,
             accentColor: color,
-            count: events.count,
-            latest: events.first?.outcome?.completionDate,
+            count: max(recorded.count, completed.count),
+            latest: (recorded + completed).max(),
             prompt: prompt,
             action: action
         )
