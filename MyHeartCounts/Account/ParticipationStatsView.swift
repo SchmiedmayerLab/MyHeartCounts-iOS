@@ -121,7 +121,9 @@ struct ParticipationStatsView: View {
         let identity = statsProvider.refreshIdentity(for: enrollment)
         let refreshID = self.refreshID
         do {
-            for try await stats in statsProvider.updates(for: enrollment) {
+            // This runs every time the view appears. Starting with the already loaded stats (`self.stats` is `nil` if they belong
+            // to a different identity) keeps their values on screen until the new ones arrive.
+            for try await stats in statsProvider.updates(for: enrollment, startingWith: self.stats) {
                 guard !Swift::Task.isCancelled, self.refreshID == refreshID,
                       identity == statsProvider.refreshIdentity(for: enrollment) else {
                     return

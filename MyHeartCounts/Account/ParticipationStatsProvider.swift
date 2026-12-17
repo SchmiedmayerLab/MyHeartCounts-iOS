@@ -33,6 +33,8 @@ extension ParticipationStatsProvider {
         let appEngagement: AppEngagementStats?
         let taskEngagement: TaskEngagementStats
         let health: ParticipationHealthStats
+        /// The data `health` was computed from.
+        fileprivate let healthSnapshots: HealthSnapshots
     }
     
     
@@ -190,11 +192,12 @@ extension ParticipationStatsProvider {
 
     @MainActor
     private final class LiveStats {
-        var inputs = HealthSnapshots()
+        var inputs: HealthSnapshots
         let context: QueryContext
         let continuation: AsyncThrowingStream<Stats, any Error>.Continuation
 
-        init(context: QueryContext, continuation: AsyncThrowingStream<Stats, any Error>.Continuation) {
+        init(inputs: HealthSnapshots, context: QueryContext, continuation: AsyncThrowingStream<Stats, any Error>.Continuation) {
+            self.inputs = inputs
             self.context = context
             self.continuation = continuation
         }
@@ -213,18 +216,26 @@ extension ParticipationStatsProvider {
                     ecgsRecorded: inputs.ecgCount(before: now),
                     walkRunTestsCompleted: engagement.walkRunTestsCompleted
                 ),
-                health: inputs.healthStats(in: timeRange)
+                health: inputs.healthStats(in: timeRange),
+                healthSnapshots: inputs
             ))
         }
     }
 
     /// Each metric has an independent typed subscription. Replacing its snapshot also reflects backfill and deletions.
-    func updates(for enrollment: StudyEnrollment) -> AsyncThrowingStream<Stats, any Error> {
+    ///
+    /// - parameter previousStats: Stats that were already loaded for the same ``RefreshIdentity``, if any.
+    ///     Their health data is used until each metric's first new snapshot arrives; otherwise, the metrics start out as unavailable.
+    func updates(for enrollment: StudyEnrollment, startingWith previousStats: Stats?) -> AsyncThrowingStream<Stats, any Error> {
         let (stream, continuation) = AsyncThrowingStream<Stats, any Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let task = Swift::Task { @MainActor in
             do {
                 let context = try makeQueryContext(for: enrollment)
-                let live = LiveStats(context: context, continuation: continuation)
+                let live = LiveStats(
+                    inputs: previousStats?.healthSnapshots ?? HealthSnapshots(),
+                    context: context,
+                    continuation: continuation
+                )
                 live.publish()
                 await observeHealthStats(live)
                 continuation.finish()
