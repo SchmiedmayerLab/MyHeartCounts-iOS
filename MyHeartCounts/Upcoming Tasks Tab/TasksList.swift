@@ -95,6 +95,7 @@ struct TasksList: View {
     private let headerConfig: HeaderConfig
     private let eventGroupingConfig: EventGroupingConfig
     private let noTasksMessageLabels: NoTasksMessageLabels
+    private let eventFilter: (@MainActor (Event) -> Bool)?
     
     var body: some View {
         header
@@ -152,64 +153,52 @@ struct TasksList: View {
         case let .upcoming(includeIndefinitePastTasks, showFallbackTasks):
             if includeIndefinitePastTasks, let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
                 UpcomingEventsQueryWithMissedPastEvents(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
-                    Impl(
-                        events: events,
-                        showFallbackTasks: showFallbackTasks,
-                        eventGroupingConfig: eventGroupingConfig,
-                        noTasksMessageLabels: noTasksMessageLabels
-                    ) {
-                        handleAction($0)
-                    }
+                    makeList(for: events, showFallbackTasks: showFallbackTasks)
                 }
             } else {
                 UpcomingEventsQuery(effectiveTimeRange) { events in
-                    Impl(
-                        events: events,
-                        showFallbackTasks: showFallbackTasks,
-                        eventGroupingConfig: eventGroupingConfig,
-                        noTasksMessageLabels: noTasksMessageLabels
-                    ) {
-                        handleAction($0)
-                    }
+                    makeList(for: events, showFallbackTasks: showFallbackTasks)
                 }
             }
         case .missed:
             if let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
                 MissedEventsQuery(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
-                    Impl(
-                        events: events,
-                        showFallbackTasks: false,
-                        eventGroupingConfig: eventGroupingConfig,
-                        noTasksMessageLabels: noTasksMessageLabels
-                    ) {
-                        handleAction($0)
-                    }
+                    makeList(for: events, showFallbackTasks: false)
                 }
             } else {
-                Impl(
-                    events: [],
-                    showFallbackTasks: false,
-                    eventGroupingConfig: eventGroupingConfig,
-                    noTasksMessageLabels: noTasksMessageLabels
-                ) {
-                    handleAction($0)
-                }
+                makeList(for: [], showFallbackTasks: false)
             }
         }
     }
     
+    /// - parameter eventFilter: Limits the list to the events that satisfy the filter.
+    ///     A filtered list doesn't replace missing events with the always-available tasks, since these might not satisfy the filter.
     init(
         mode: Mode,
         timeRange: TimeRange,
         headerConfig: HeaderConfig = .timeRange(subtitle: .automatic),
         eventGroupingConfig: EventGroupingConfig,
-        noTasksMessageLabels: NoTasksMessageLabels
+        noTasksMessageLabels: NoTasksMessageLabels,
+        eventFilter: (@MainActor (Event) -> Bool)? = nil
     ) {
         self.mode = mode
         self.timeRange = timeRange
         self.headerConfig = headerConfig
         self.eventGroupingConfig = eventGroupingConfig
         self.noTasksMessageLabels = noTasksMessageLabels
+        self.eventFilter = eventFilter
+    }
+    
+    private func makeList(for events: [Event], showFallbackTasks: Bool) -> some View {
+        let events = events.filter { eventFilter?($0) ?? true }
+        return Impl(
+            events: events,
+            showFallbackTasks: showFallbackTasks || (events.isEmpty && eventFilter == nil),
+            eventGroupingConfig: eventGroupingConfig,
+            noTasksMessageLabels: noTasksMessageLabels
+        ) {
+            handleAction($0)
+        }
     }
 }
 
@@ -238,15 +227,8 @@ extension TasksList {
             }
         }
         switch action {
-        case .presentInformationalStudyComponent(let component):
-            guard let enrollment = studyManager.enrollment(withId: context.enrollmentId),
-                  let studyBundle = enrollment.studyBundle,
-                  let article = Article(
-                    component,
-                    in: studyBundle,
-                    locale: studyManager.preferredLocale,
-                    studyVariant: DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
-                  ) else {
+        case .presentInformationalStudyComponent:
+            guard let article = studyManager.article(for: event) else {
                 logger.error("Error fetching & loading & procesing Article")
                 return
             }
@@ -304,6 +286,24 @@ extension TasksList {
                 logger.warning("Unhandled custom active task: \(component.activeTask.identifier)")
             }
         }
+    }
+}
+
+
+extension StudyManager {
+    /// The article that an event asks the participant to read. `nil` if the event isn't about an article, or if the article can't be loaded.
+    func article(for event: Event) -> Article? {
+        guard let context = event.task.studyContext,
+              let studyBundle = enrollment(withId: context.enrollmentId)?.studyBundle,
+              case .presentInformationalStudyComponent(let component) = event.task.studyScheduledTaskAction else {
+            return nil
+        }
+        return Article(
+            component,
+            in: studyBundle,
+            locale: preferredLocale,
+            studyVariant: DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
+        )
     }
 }
 
@@ -467,7 +467,7 @@ extension TasksList {
                     )
                 }
             }
-            if showFallbackTasks || events.isEmpty {
+            if showFallbackTasks {
                 UpcomingTasksTab.sectionHeader(
                     title: "Other Tasks",
                     subtitle: "Always Available"

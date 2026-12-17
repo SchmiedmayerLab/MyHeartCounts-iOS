@@ -207,6 +207,7 @@ struct AccountSheet: View {
         }
         NavigationLink("View Participation Stats") {
             ParticipationStatsView(enrollment: enrollment)
+                .taskPerformingAnchor()
         }
         trialToggles
         UpdateComorbiditiesButton()

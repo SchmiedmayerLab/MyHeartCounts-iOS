@@ -64,6 +64,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - The app now does less work while it launches, and leaves some of it until it's actually opened. Launches in the background, e.g. for new Health data, get to their work sooner.
 - Walk and run tests: participants whose Par-Q+ answers don't clear them for physical activity are no longer offered the 12-Minute Run Test, and have to confirm before they start the Six-Minute Walk Test.
 - Stats and achievements now have their own Stats tab, which replaces the medal buttons on the Home and Heart Health tabs. Its info button now opens a small sheet at the bottom of the screen.
+- Stats tab: the Engagement tiles can now be tapped. They list the open and completed tasks, surveys or articles, or start an ECG or a walk / run test. Tiles for things not done yet say what to do instead of showing "0" or "—". All walk / run tests now count, not only the scheduled ones.
 
 
 ## 4.0.7 (2026-08-08)

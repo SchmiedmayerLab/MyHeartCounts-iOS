@@ -10,7 +10,6 @@ import Foundation
 import Grove
 import GroveHealthKit
 import GroveHealthKitUI
-import GroveScheduler
 import GroveStudy
 
 
@@ -20,7 +19,6 @@ final class ParticipationStatsProvider: Module, EnvironmentAccessible {
     // swiftlint:disable attributes
     @ObservationIgnored @Dependency(StatsStore.self) private var statsStore: StatsStore?
     @ObservationIgnored @Dependency(StudyManager.self) private var studyManager: StudyManager?
-    @ObservationIgnored @Dependency(Scheduler.self) private var scheduler
     // swiftlint:enable attributes
     
     nonisolated init() {}
@@ -31,7 +29,8 @@ extension ParticipationStatsProvider {
     struct Stats: Sendable {
         let enrollment: EnrollmentStats
         let appEngagement: AppEngagementStats?
-        let taskEngagement: TaskEngagementStats
+        /// The participant's ECGs. `nil` if it isn't known (yet) whether there are any.
+        let recordedECGs: [ElectrocardiogramStatsSample]? // swiftlint:disable:this discouraged_optional_collection
         let health: ParticipationHealthStats
         /// The data `health` was computed from.
         fileprivate let healthSnapshots: HealthSnapshots
@@ -52,15 +51,6 @@ extension ParticipationStatsProvider {
         /// The user's longest recorded streak of opening the app at least once per week.
         let longestLaunchAppStreak: Int
     }
-    
-    struct TaskEngagementStats: Sendable {
-        let totalCompleted: Int
-        let questionnairesCompleted: Int
-        let articlesRead: Int
-        let ecgsRecorded: Int?
-        let walkRunTestsCompleted: Int
-    }
-    
     
     struct ParticipationHealthStats: Sendable {
         struct WorkoutInfo: Sendable {
@@ -139,10 +129,6 @@ extension ParticipationStatsProvider {
                 numWeeksEnrolled: cal.countDistinctWeeks(from: enrollmentDate, to: now),
                 numMonthsEnrolled: cal.countDistinctMonths(from: enrollmentDate, to: now),
                 numYearsEnrolled: cal.countDistinctYears(from: enrollmentDate, to: now)
-            ),
-            taskEngagement: computeTaskEngagementStats(
-                studyId: enrollment.studyId,
-                enrollmentTimeRange: timeRange.lowerBound..<max(timeRange.lowerBound, now)
             )
         )
     }
@@ -152,30 +138,6 @@ extension ParticipationStatsProvider {
               refreshIdentity(for: enrollment) == identity else {
             throw StatsStore.Error.sessionChanged
         }
-    }
-
-    private func computeTaskEngagementStats(
-        studyId: UUID,
-        enrollmentTimeRange: Range<Date>
-    ) -> TaskEngagementStats {
-        let events: [Event] = (try? scheduler.queryEvents(for: enrollmentTimeRange)) ?? []
-        let studyEvents = events.filter { event in
-            event.isCompleted && event.task.studyContext?.studyId == studyId
-        }
-        var perCategory: [Task.Category: Int] = [:]
-        for event in studyEvents {
-            if let cat = event.task.category {
-                perCategory[cat, default: 0] += 1
-            }
-        }
-        let walkRun = (perCategory[.timedWalkingTest] ?? 0) + (perCategory[.timedRunningTest] ?? 0)
-        return TaskEngagementStats(
-            totalCompleted: studyEvents.count,
-            questionnairesCompleted: perCategory[.questionnaire] ?? 0,
-            articlesRead: perCategory[.informational] ?? 0,
-            ecgsRecorded: nil,
-            walkRunTestsCompleted: walkRun
-        )
     }
 }
 
@@ -187,7 +149,6 @@ extension ParticipationStatsProvider {
         let identity: RefreshIdentity
         let timeRange: Range<Date>
         let enrollment: EnrollmentStats
-        let taskEngagement: TaskEngagementStats
     }
 
     @MainActor
@@ -205,17 +166,10 @@ extension ParticipationStatsProvider {
         func publish() {
             let now = min(Date.now, context.timeRange.upperBound)
             let timeRange = context.timeRange.lowerBound..<max(context.timeRange.lowerBound, now)
-            let engagement = context.taskEngagement
             continuation.yield(Stats(
                 enrollment: context.enrollment,
                 appEngagement: nil, // App launch tracking is not available yet.
-                taskEngagement: TaskEngagementStats(
-                    totalCompleted: engagement.totalCompleted,
-                    questionnairesCompleted: engagement.questionnairesCompleted,
-                    articlesRead: engagement.articlesRead,
-                    ecgsRecorded: inputs.ecgCount(before: now),
-                    walkRunTestsCompleted: engagement.walkRunTestsCompleted
-                ),
+                recordedECGs: inputs.recordedECGs(before: now),
                 health: inputs.healthStats(in: timeRange),
                 healthSnapshots: inputs
             ))

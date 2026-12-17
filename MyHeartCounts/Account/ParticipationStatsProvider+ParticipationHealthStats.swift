@@ -55,9 +55,16 @@ extension ParticipationStatsProvider {
             )
         }
 
+        /// The ECGs that were completed before `date`. `nil` if it isn't known whether there are any.
+        ///
+        /// Unlike for the other metrics, finding no ECGs is a valid result: most participants never record one.
         @MainActor
-        func ecgCount(before date: Date) -> Int? {
-            Provider.samples(ecgs)?.filter { $0.endDate < date }.count
+        func recordedECGs(before date: Date) -> [ElectrocardiogramStatsSample]? { // swiftlint:disable:this discouraged_optional_collection
+            // an empty result from the local cache can also mean that the documents haven't been fetched from the server yet.
+            guard let ecgs, Provider.isReadable(ecgs), !(ecgs.elements.isEmpty && ecgs.isFromCache) else {
+                return nil
+            }
+            return ecgs.elements.filter { $0.endDate < date }
         }
 
         @MainActor
@@ -125,7 +132,12 @@ extension ParticipationStatsProvider {
     }
 
     static func isUsable<Element>(_ snapshot: StatsStore.Snapshot<Element>) -> Bool {
-        !snapshot.elements.isEmpty && !snapshot.diagnostics.contains { diagnostic in
+        !snapshot.elements.isEmpty && isReadable(snapshot)
+    }
+
+    /// Whether all of the snapshot's data could be read, i.e. whether nothing is missing from its elements.
+    static func isReadable<Element>(_ snapshot: StatsStore.Snapshot<Element>) -> Bool {
+        !snapshot.diagnostics.contains { diagnostic in
             switch diagnostic {
             case .invalidDocumentCount, .malformedEntryCount, .unalignedInterval: true
             default: false

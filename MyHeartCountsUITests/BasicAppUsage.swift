@@ -45,6 +45,36 @@ final class BasicAppUsage: MHCTestCase, @unchecked Sendable {
     }
     
     
+    func testStatsEngagementTiles() throws {
+        try launchAppAndEnrollIntoStudy()
+        goToTab(.stats)
+        
+        // reading an article from the (still empty) articles tile moves it to the completed ones
+        let articlesTile = app.buttons["MHC:EngagementTile:Articles"]
+        XCTAssert(articlesTile.waitForExistence(timeout: 5))
+        XCTAssert(articlesTile.label.contains("Read Article"))
+        articlesTile.tap()
+        let articlesNavBar = app.navigationBars["Articles"]
+        XCTAssert(articlesNavBar.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["Completed"].exists)
+        app.buttons["Read Article: Welcome to My Heart Counts"].tap()
+        XCTAssert(app.images["stanford"].waitForExistence(timeout: 2))
+        app.navigationBars.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssert(app.images["stanford"].waitForNonExistence(timeout: 2))
+        XCTAssert(app.staticTexts["Completed"].waitForExistence(timeout: 2))
+        articlesNavBar.buttons["Close"].tap()
+        XCTAssert(articlesNavBar.waitForNonExistence(timeout: 2))
+        XCTAssertFalse(articlesTile.label.contains("Read Article"))
+        
+        app.buttons["MHC:EngagementTile:TimedWalkTests"].tap()
+        XCTAssert(app.navigationBars["Timed Walking/Running Tests"].waitForExistence(timeout: 2))
+        app.navigationBars["Timed Walking/Running Tests"].buttons["Close"].tap()
+        
+        app.buttons["MHC:EngagementTile:ECGs"].tap()
+        XCTAssert(app.navigationBars["ECG"].waitForExistence(timeout: 2))
+    }
+    
+    
     func testFeedback() throws {
         try launchAppAndEnrollIntoStudy()
         openAccountSheet()

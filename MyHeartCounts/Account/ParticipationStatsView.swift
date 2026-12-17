@@ -10,6 +10,7 @@
 
 import Foundation
 import GroveFoundation
+import GroveScheduler
 import GroveStudy
 import GroveViews
 import SFSafeSymbols
@@ -39,6 +40,7 @@ struct ParticipationStatsView: View {
     @State private var loadedStats: LoadedStats?
     @State private var refreshID = UUID()
     @State private var isShowingExplainerSheet = false
+    @State private var engagementDestination: EngagementSection.Destination?
     
     private var stats: ParticipationStatsProvider.Stats? {
         guard let loadedStats, loadedStats.identity == statsProvider.refreshIdentity(for: enrollment) else {
@@ -50,9 +52,7 @@ struct ParticipationStatsView: View {
     var body: some View {
         Form {
             EnrollmentStatsSection(enrollmentDate: enrollment.enrollmentDate)
-            TiledSection("Engagement"/*, symbol: .checklistChecked*/) {
-                engagementSection(using: stats)
-            }
+            EngagementSection(enrollment: enrollment, stats: stats, destination: $engagementDestination)
             TiledSection("Health Totals"/*, symbol: .heartFill*/) {
                 healthTotalsSection(using: stats?.health)
             }
@@ -91,6 +91,13 @@ struct ParticipationStatsView: View {
                     Label("Info", systemSymbol: .infoCircle)
                         .labelStyle(.iconOnly)
                 }
+            }
+        }
+        // adaptive: these sheets can present further sheets, e.g. a survey (see `OSQuirks.firstLevelSheetRehosting`)
+        .adaptiveSheet(item: $engagementDestination) { destination in
+            NavigationStack {
+                engagementSheet(for: destination)
+                    .taskPerformingAnchor()
             }
         }
         .sheet(isPresented: $isShowingExplainerSheet) {
@@ -151,62 +158,17 @@ struct ParticipationStatsView: View {
 
 extension ParticipationStatsView {
     @ViewBuilder
-    private func engagementSection( // swiftlint:disable:this function_body_length
-        using stats: ParticipationStatsProvider.Stats?
-    ) -> some View {
-        StatCard(
-            title: "Tasks Done",
-            value: stats?.taskEngagement.totalCompleted,
-            format: .number,
-            symbol: .checkmarkCircleFill,
-            accentColor: .accentColor
-        )
-        if let appEngagement = stats?.appEngagement {
-            StatCard(
-                title: "Current Streak",
-                value: appEngagement.currentLaunchAppStreak,
-                format: .weekCount,
-                symbol: .flameFill,
-                accentColor: .orange
-            )
-            if appEngagement.longestLaunchAppStreak >= 2 {
-                StatCard(
-                    title: "Longest Streak",
-                    value: appEngagement.longestLaunchAppStreak,
-                    format: .weekCount,
-                    symbol: .trophyFill,
-                    accentColor: .yellow
-                )
-            }
+    private func engagementSheet(for destination: EngagementSection.Destination) -> some View {
+        switch destination {
+        case .tasks:
+            EngagementTasksList(title: "Tasks", category: nil, enrollment: enrollment)
+        case .surveys:
+            EngagementTasksList(title: "Surveys", category: .questionnaire, enrollment: enrollment)
+        case .articles:
+            EngagementTasksList(title: "Articles", category: .informational, enrollment: enrollment)
+        case .timedWalkTests:
+            PastTimedWalkTestResults()
         }
-        StatCard(
-            title: "Surveys Answered",
-            value: stats?.taskEngagement.questionnairesCompleted,
-            format: .number,
-            symbol: .listClipboardFill,
-            accentColor: .purple
-        )
-        StatCard(
-            title: "Articles Read",
-            value: stats?.taskEngagement.articlesRead,
-            format: .number,
-            symbol: .bookFill,
-            accentColor: .brown
-        )
-        StatCard(
-            title: "ECGs Recorded",
-            value: stats?.taskEngagement.ecgsRecorded,
-            format: .number,
-            symbol: .waveformPathEcgRectangle,
-            accentColor: .red
-        )
-        StatCard(
-            title: "Walk / Run Tests",
-            value: stats?.taskEngagement.walkRunTestsCompleted,
-            format: .number,
-            symbol: .figureWalk,
-            accentColor: .blue
-        )
     }
     
     @ViewBuilder
@@ -549,7 +511,7 @@ private struct EnrollmentStatsSection: View {
 }
 
 
-private struct StatCard: View {
+struct StatCard: View {
     enum Format {
         case number
         case compactNumber
