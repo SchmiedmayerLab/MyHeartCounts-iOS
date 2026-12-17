@@ -59,6 +59,9 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Heart Health dashboard: the blood pressure, blood glucose, BMI and LDL details now list the entered values. Deleting one (swipe left) removes it from the dashboard and the Health app, e.g. to fix a mistyped value.
 - Missed Tasks: a missed survey that repeats every few months, such as GAD-7 or Activity & Fitness, now stays under Missed Tasks on the Home tab until it's due again, instead of disappearing from the app the day after it was due.
 - Account sheet: the Extended Info sheet (tap the My Heart Counts row five times) now shows which storage buckets the app uses, including the one Health and SensorKit data goes to.
+- Older Health data: processing now pauses while 1 GB or more of it is still waiting to be uploaded, or while the phone has less than 3 GB of storage left, and continues by itself once the uploads have caught up or space is free again. Nothing is skipped.
+- SensorKit: the app now continues an interrupted SensorKit upload the next time it's launched, also on battery, instead of skipping it for up to a day. In Low Power Mode, it still waits.
+- The app now does less work while it launches, and leaves some of it until it's actually opened. Launches in the background, e.g. for new Health data, get to their work sooner.
 - Walk and run tests: participants whose Par-Q+ answers don't clear them for physical activity are no longer offered the 12-Minute Run Test, and have to confirm before they start the Six-Minute Walk Test.
 
 

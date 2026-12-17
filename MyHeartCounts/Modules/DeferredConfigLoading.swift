@@ -211,7 +211,9 @@ enum DeferredConfigLoading { // swiftlint:disable:this type_body_length
             } catch {
                 throw .unableToLoadFirebaseConfigPlist(underlying: error)
             }
-            let tmpUrl = URL.temporaryDirectory.appendingPathComponent("GoogleService-Info.tmp", conformingTo: .propertyList)
+            // A file of its own for every call: the study bundle loader calls this off the main actor, so two calls can run at the same time,
+            // and with a shared path, one could read the other's region.
+            let tmpUrl = URL.temporaryDirectory.appendingPathComponent("GoogleService-Info-\(UUID().uuidString)", conformingTo: .propertyList)
             defer {
                 try? FileManager.default.removeItem(at: tmpUrl)
             }
@@ -649,8 +651,12 @@ private final class LoadFirebaseTracking: Module {
         for waiter in waiters {
             waiter.resume()
         }
-        Task {
-            try? await studyLoader.update()
+        // On launches into the background, the `AppRefresh` background task keeps the study bundle up to date instead.
+        let studyLoader = studyLoader
+        Lifecycle.afterFirstActivation {
+            Task {
+                try? await studyLoader.update()
+            }
         }
     }
 }
