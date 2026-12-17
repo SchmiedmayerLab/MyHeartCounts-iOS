@@ -63,6 +63,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - SensorKit: the app now continues an interrupted SensorKit upload the next time it's launched, also on battery, instead of skipping it for up to a day. In Low Power Mode, it still waits.
 - The app now does less work while it launches, and leaves some of it until it's actually opened. Launches in the background, e.g. for new Health data, get to their work sooner.
 - Walk and run tests: participants whose Par-Q+ answers don't clear them for physical activity are no longer offered the 12-Minute Run Test, and have to confirm before they start the Six-Minute Walk Test.
+- Stats and achievements now have their own Stats tab, which replaces the medal buttons on the Home and Heart Health tabs.
 
 
 ## 4.0.7 (2026-08-08)

@@ -9978,6 +9978,16 @@
         }
       }
     },
+    "Stats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estadísticas"
+          }
+        }
+      }
+    },
     "Stats and Achievements" : {
       "localizations" : {
         "es" : {

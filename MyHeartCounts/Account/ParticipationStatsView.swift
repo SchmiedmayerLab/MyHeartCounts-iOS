@@ -35,6 +35,7 @@ struct ParticipationStatsView: View {
     @Environment(AchievementsManager.self) private var achievementsManager
     
     private let enrollment: StudyEnrollment
+    private let infoButtonPlacement: ToolbarItemPlacement
     @State private var loadedStats: LoadedStats?
     @State private var refreshID = UUID()
     @State private var isShowingExplainerSheet = false
@@ -83,7 +84,7 @@ struct ParticipationStatsView: View {
             try? await achievementsManager.refresh()
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: infoButtonPlacement) {
                 Button {
                     isShowingExplainerSheet = true
                 } label: {
@@ -111,8 +112,9 @@ struct ParticipationStatsView: View {
         }
     }
     
-    init(enrollment: StudyEnrollment) {
+    init(enrollment: StudyEnrollment, infoButtonPlacement: ToolbarItemPlacement = .primaryAction) {
         self.enrollment = enrollment
+        self.infoButtonPlacement = infoButtonPlacement
     }
     
     private func observeStats() async {
@@ -706,46 +708,5 @@ private struct FunFactCard: View {
 extension Measurement {
     func value(in unit: UnitType) -> Double where UnitType: Dimension {
         self.converted(to: unit).value
-    }
-}
-
-
-// MARK: TMP
-
-/// A Button that presents a sheet with the participation stats & achievements.
-///
-/// - Note: This button is only functional if there exists at least one study enrollment.
-///     Otherwise, the button will be disabled and not do anything.
-struct ParticipationStatsButton: View {
-    // Important: we currently assume that there is only ever at most one enrollment, and that that enrollment will always be the MHC one.
-    // this is correct currently, bc we don't have sub-studies yet, but might change at some point down the road.
-    @StudyManagerQuery private var enrollments: [StudyEnrollment]
-    @State private var showStats = false
-    
-    private var enrollment: StudyEnrollment? {
-        enrollments.first
-    }
-    
-    var body: some View {
-        Button {
-            showStats = true
-        } label: {
-            Label(symbol: .medalStar) {
-                Text("Stats and Achievements")
-            }
-        }
-        .disabled(enrollment == nil)
-        .sheet(isPresented: $showStats) {
-            if let enrollment {
-                NavigationStack {
-                    ParticipationStatsView(enrollment: enrollment)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                DismissButton()
-                            }
-                        }
-                }
-            }
-        }
     }
 }

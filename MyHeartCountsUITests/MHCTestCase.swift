@@ -272,6 +272,7 @@ extension MHCTestCase {
         case home = "Home"
         case upcoming = "Tasks"
         case heartHealth = "Heart Health"
+        case stats = "Stats"
     }
     
     /// Selects a tab, waiting for the tab bar to appear if needed.

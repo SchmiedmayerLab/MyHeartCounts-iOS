@@ -21,6 +21,8 @@ final class BasicAppUsage: MHCTestCase, @unchecked Sendable {
         XCTAssert(app.navigationBars.staticTexts["Tasks"].waitForExistence(timeout: 2))
         goToTab(.heartHealth)
         XCTAssert(app.navigationBars.staticTexts["MHC Heart Health"].waitForExistence(timeout: 2))
+        goToTab(.stats)
+        XCTAssert(app.navigationBars.staticTexts["Stats and Achievements"].waitForExistence(timeout: 2))
     }
     
     

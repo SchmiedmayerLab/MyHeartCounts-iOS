@@ -69,7 +69,8 @@ extension RootView {
             let (tabs, tabIds) = assemble(
                 HomeTab.self,
                 UpcomingTasksTab.self,
-                HeartHealthDashboardTab.self
+                HeartHealthDashboardTab.self,
+                ParticipationStatsTab.self
             )
             SwiftUI.TabView(selection: $selectedTab) {
                 tabs
