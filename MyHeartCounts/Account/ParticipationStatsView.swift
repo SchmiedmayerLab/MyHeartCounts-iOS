@@ -95,20 +95,27 @@ struct ParticipationStatsView: View {
         }
         .sheet(isPresented: $isShowingExplainerSheet) {
             NavigationStack {
-                ScrollView {
-                    Text("PARTICIPATION_STATS_EXPLAINER(enrollmentDate: \(enrollment.enrollmentDate, format: .dateTime))")
-                    // Note that leaving the study (e.g., by deleting the app or logging out) and re-enrolling will reset some of the engagement-related statistics.
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
+                Form {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Stats and Achievements")
+                            .font(.title3.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        Text("PARTICIPATION_STATS_EXPLAINER(enrollmentDate: \(enrollment.enrollmentDate, format: .dateTime))")
+                        // Note that leaving the study (e.g., by deleting the app or logging out) and re-enrolling will reset some of the engagement-related statistics.
+                            .font(.subheadline)
+                    }
+                    .padding(.vertical, 8)
                 }
                 .navigationTitle("Info")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .primaryAction) {
                         DismissButton()
                     }
                 }
             }
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
     }
     
