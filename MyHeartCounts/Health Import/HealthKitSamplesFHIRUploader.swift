@@ -38,11 +38,15 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
     private let now: @Sendable () -> Date
     /// How a packed Bundle is finished.
     private let makeBundle: HealthUploadBatch.MakeBundle
+    /// Holds each batch back, before it is converted, while the export is too far ahead of its uploads or the device is low
+    /// on storage; `nil` to never hold a batch back.
+    private let backpressure: HistoricalExportBackpressure?
     
     init(
         healthKit: HealthKit,
         now: @escaping @Sendable () -> Date = { .now },
         makeBundle: @escaping HealthUploadBatch.MakeBundle = HealthUploadBatch.packBundle,
+        backpressure: HistoricalExportBackpressure? = nil,
         exporter: @escaping @Sendable (_ accountDataGeneration: Int) async throws -> HealthKitFHIRExporter,
         stage: @escaping @Sendable (_ file: URL, _ accountDataGeneration: Int) async throws -> Void,
         stageUnreadable: @escaping @Sendable (_ file: URL, _ accountDataGeneration: Int) async throws -> Void
@@ -50,6 +54,7 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
         self.healthKit = healthKit
         self.now = now
         self.makeBundle = makeBundle
+        self.backpressure = backpressure
         self.exporter = exporter
         self.stage = stage
         self.stageUnreadable = stageUnreadable
@@ -64,6 +69,8 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
         }
         let accountDataGeneration = LocalPreferencesStore.standard[.accountDataGeneration]
         try FHIRExchangeDestination.validateWrites(for: accountDataGeneration)
+        // Waits rather than skipping anything. A pause of the session cancels the wait, which leaves the batch pending.
+        try await backpressure?.waitUntilExportMayContinue()
         let numSamples = samples.count
         let exporter = exporter
         let stage = stage
@@ -132,11 +139,12 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
 extension HealthKitSamplesFHIRUploader {
     /// Creates a ``HealthKitSamplesFHIRUploader`` configured from the app's standard
     ///
-    /// The app's: `standard`'s HealthKit, its exporter, and its historical health uploads.
+    /// The app's: `standard`'s HealthKit, its exporter, and its historical health uploads, which also hold the export back.
     init(standard: MyHeartCountsStandard) async {
         let exporterHolder = await standard.healthKitExporterHolder
         self.init(
-            healthKit: await standard.healthKit
+            healthKit: await standard.healthKit,
+            backpressure: HistoricalExportBackpressure(managedFileUpload: await standard.managedFileUpload)
         ) { accountDataGeneration in
             // The app's one HealthKit exporter, shared with live ingestion.
             do {

@@ -555,3 +555,31 @@ extension ManagedFileUploadTests {
         #expect(regularFiles(in: uploader.stagingDirectory).isEmpty)
     }
 }
+
+
+extension ManagedFileUploadTests {
+    /// The historical export's backpressure measures the staged historical uploads, and no other category's.
+    @Test
+    func historicalExportBackpressureMeasuresTheHistoricalUploads() async throws {
+        let root = try makeTemporaryDirectory()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+        }
+        var configuration = makeConfiguration(root: root, accountId: "account-a")
+        configuration.performsUploads = false
+        let uploader = ManagedFileUpload(categories: [.historicalHealthUpload, .liveHealthUpload], configuration: configuration)
+        resolveDependencies(of: uploader)
+        let backpressure = HistoricalExportBackpressure(managedFileUpload: uploader)
+
+        try await uploader.stage(try makeSourceFile(index: 0, in: root), category: .liveHealthUpload)
+        #expect(await backpressure.pendingUploadSize() == 0)
+
+        let file = try makeSourceFile(index: 1, in: root)
+        let fileSize = Int64(try Data(contentsOf: file).count)
+        try await uploader.stage(file, category: .historicalHealthUpload)
+        #expect(await backpressure.pendingUploadSize() == fileSize)
+
+        let availableCapacity = try #require(await backpressure.availableCapacity())
+        #expect(availableCapacity > 0)
+    }
+}
