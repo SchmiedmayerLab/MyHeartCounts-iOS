@@ -160,6 +160,13 @@ extension AccountDetails {
     @AccountKey(id: "extendedActivityNudgesOptIn", name: "Post-Trial Nudges Opt-In", as: Bool.self)
     var postTrialNudgesOptIn: Bool?
     
+    /// Whether the participant's most recent Par-Q+ response clears them for physical activity.
+    ///
+    /// The backend computes this whenever a Par-Q+ response is uploaded; the app only ever reads it.
+    /// `nil` if the participant hasn't answered the Par-Q+ yet.
+    @AccountKey(id: "parQPlusCleared", name: "Par-Q+ Cleared", options: [], as: Bool.self)
+    var parQPlusCleared: Bool?
+    
     @AccountKey(
         id: "mostRecentOnboardingStep",
         name: "",
@@ -176,7 +183,8 @@ extension AccountDetails {
     \.studyVariant, \.hasWithdrawnFromStudy,
     \.dateOfEnrollment, \.historicalHealthUploadCompletedDate, \.lastSignedConsentVersion, \.lastSignedConsentDate, \.didOptInToTrial,
     \.fcmToken, \.enableDebugMode, \.timeZone, \.language, \.preferredMeasurementSystem, \.lastActiveDate,
-    \.mostRecentOnboardingStep, \.preferredWorkoutTypes, \.preferredNudgeNotificationTime, \.postTrialNudgesOptIn
+    \.mostRecentOnboardingStep, \.preferredWorkoutTypes, \.preferredNudgeNotificationTime, \.postTrialNudgesOptIn,
+    \.parQPlusCleared
 )
 extension AccountKeys {}
 

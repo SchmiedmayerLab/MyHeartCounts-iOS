@@ -373,6 +373,8 @@ enum DeferredConfigLoading { // swiftlint:disable:this type_body_length
                     .manual(\.preferredNudgeNotificationTime),
                     .manual(\.stageOfChange),
                     .manual(\.postTrialNudgesOptIn),
+                    // physical activity clearance
+                    .manual(\.parQPlusCleared),
                     // demographics
                     .manual(\.mhcGenderIdentity),
                     .manual(\.usRegion),

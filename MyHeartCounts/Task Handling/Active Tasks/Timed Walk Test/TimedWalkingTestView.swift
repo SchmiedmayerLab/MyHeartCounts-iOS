@@ -55,11 +55,15 @@ private struct TimedWalkingTestView: View {
     @Environment(TimedWalkingTest.self)
     private var timedWalkingTest
     
+    @AccountFeatureFlagQuery(.isNotClearedForPhysicalActivity)
+    private var isNotClearedForPhysicalActivity
+    
     private let test: TimedWalkingTestConfiguration
     private let resultHandler: ResultHandler
     
     @State private var viewState: ViewState = .idle
     @State private var showPermissionsErrorSection = false
+    @State private var isConfirmingStart = false
     
     @State private var didCompleteAtLeastOneTest = false
     @State private var mostRecentResult: TimedWalkingTestResult?
@@ -88,6 +92,14 @@ private struct TimedWalkingTestView: View {
                 .animation(.default, value: testIsRunning)
         }
         .viewStateAlert(state: $viewState)
+        .alert("Are you sure you want to take this test?", isPresented: $isConfirmingStart) {
+            Button("Cancel", role: .cancel) {}
+            Button("Start Test") {
+                startConfirmedTest()
+            }
+        } message: {
+            Text("Based on your answers to the Par-Q+ survey, you should talk to your doctor or a qualified exercise professional before becoming more physically active.") // swiftlint:disable:this line_length
+        }
         .toolbar(.visible)
         .interactiveDismissDisabled(testIsRunning || viewState == .processing)
         .task {
@@ -243,15 +255,10 @@ private struct TimedWalkingTestView: View {
         if timedWalkingTest.state == .idle {
             Section {
                 AsyncButton(state: $viewState) {
-                    do {
-                        let result = try await timedWalkingTest.start(test)
-                        self.mostRecentResult = result
-                        if !didCompleteAtLeastOneTest && result != nil {
-                            didCompleteAtLeastOneTest = true
-                        }
-                        await resultHandler(result)
-                    } catch TimedWalkingTest.TestError.unableToStart(.missingSensorPermissions) {
-                        showPermissionsErrorSection = true
+                    if isNotClearedForPhysicalActivity {
+                        isConfirmingStart = true
+                    } else {
+                        try await startTest()
                     }
                 } label: {
                     Text(mostRecentResult == nil ? "Start Test" : "Restart Test")
@@ -268,6 +275,34 @@ private struct TimedWalkingTestView: View {
     init(_ test: TimedWalkingTestConfiguration, resultHandler: @escaping ResultHandler) {
         self.test = test
         self.resultHandler = resultHandler
+    }
+    
+    /// Starts the test, and waits until it's over.
+    private func startTest() async throws {
+        do {
+            let result = try await timedWalkingTest.start(test)
+            self.mostRecentResult = result
+            if !didCompleteAtLeastOneTest && result != nil {
+                didCompleteAtLeastOneTest = true
+            }
+            await resultHandler(result)
+        } catch TimedWalkingTest.TestError.unableToStart(.missingSensorPermissions) {
+            showPermissionsErrorSection = true
+        }
+    }
+    
+    /// Starts the test after the participant confirmed that they want to take it, even though they aren't cleared for physical activity.
+    private func startConfirmedTest() {
+        // The alert's buttons can't be `AsyncButton`s, so this updates the view state the way the start button does.
+        viewState = .processing
+        Task {
+            do {
+                try await startTest()
+                viewState = .idle
+            } catch {
+                viewState = .error(AnyLocalizedError(error: error))
+            }
+        }
     }
 }
 
