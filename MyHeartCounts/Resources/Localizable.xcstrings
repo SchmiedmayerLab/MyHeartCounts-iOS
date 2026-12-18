@@ -5083,6 +5083,16 @@
         }
       }
     },
+    "I Can't Record ECGs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedo registrar ECG"
+          }
+        }
+      }
+    },
     "I don't have this comorbidity" : {
       "localizations" : {
         "en-GB" : {

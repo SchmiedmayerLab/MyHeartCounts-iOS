@@ -190,7 +190,7 @@ private struct UserTaskPerforming: ViewModifier {
                     }
                 case .ecg:
                     NavigationStack {
-                        ECGInstructionsSheet(shouldOfferManualCompletion: true) { success in
+                        ECGInstructionsSheet { success in
                             task.markCompleted(didSucceed: success)
                         }
                     }

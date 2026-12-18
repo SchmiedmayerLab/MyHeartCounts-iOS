@@ -7,30 +7,31 @@
 //
 
 import Foundation
-import GroveHealthKit
-import GroveHealthKitUI
 import GroveViews
 import MarkdownUI
 import SFSafeSymbols
 import SwiftUI
 
 
+/// Explains how to record an ECG, and confirms once the participant recorded one.
+///
+/// The sheet doesn't complete any ECG task itself: ``ECGTaskCompletion`` does that, whether or not the sheet is open.
 struct ECGInstructionsSheet: View {
     @Environment(\.dismiss)
     private var dismiss
     @Environment(\.calendar)
     private var calendar
+    @Environment(ECGTaskCompletion.self)
+    private var ecgTaskCompletion
     
     @AccountFeatureFlagQuery(.isDebugModeEnabled)
     private var debugModeEnabled
     
-    @HealthKitQuery(.electrocardiogram, timeRange: .today)
-    private var ecgSamples
-    
     @State private var viewTimestamp = Date()
     @State private var didRecordECG = false
+    /// Whether the result handler was called.
+    @State private var didFinish = false
     
-    private let shouldOfferManualCompletion: Bool
     private let resultHandler: @MainActor (_ success: Bool) -> Void
     
     var body: some View {
@@ -42,34 +43,44 @@ struct ECGInstructionsSheet: View {
                     ToolbarItem(placement: .cancellationAction) {
                         DismissButton()
                     }
-                    if debugModeEnabled || shouldOfferManualCompletion {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Menu {
-                                Button {
-                                    didRecordECG = true
-                                    resultHandler(true)
-                                } label: {
-                                    Label("Mark as Complete", systemSymbol: .checkmarkCircle)
-                                }
-                            } label: {
-                                Image(systemSymbol: .ellipsisCircle)
-                                    .accessibilityLabel("More")
-                            }
-                        }
+                    ToolbarItem(placement: .confirmationAction) {
+                        menu
                     }
                 }
             }
-            .onChange(of: ecgSamples.last) { (_, sample: HKElectrocardiogram?) in
-                if !didRecordECG, let sample, calendar.compare(viewTimestamp, to: sample.startDate, toGranularity: .minute) != .orderedDescending {
+            .onChange(of: ecgTaskCompletion.latestECGDate) { _, date in
+                if !didRecordECG, let date, calendar.compare(viewTimestamp, to: date, toGranularity: .minute) != .orderedDescending {
                     didRecordECG = true
-                    resultHandler(true)
+                    finish(success: true)
                 }
             }
             .onDisappear {
-                if !didRecordECG {
-                    resultHandler(false)
+                finish(success: false)
+            }
+    }
+    
+    private var menu: some View {
+        Menu {
+            Button {
+                // lets participants who can't record an ECG (e.g., without a suitable Apple Watch) move on from the task.
+                finish(success: true)
+                dismiss()
+            } label: {
+                Label("I Can't Record ECGs", systemSymbol: .applewatchSlash)
+            }
+            if debugModeEnabled {
+                // HealthKit doesn't let apps add ECGs, so this is the only way to test the success flow.
+                Button {
+                    didRecordECG = true
+                    finish(success: true)
+                } label: {
+                    Label("Mark as Complete", systemSymbol: .checkmarkCircle)
                 }
             }
+        } label: {
+            Image(systemSymbol: .ellipsisCircle)
+                .accessibilityLabel("More")
+        }
     }
     
     @ViewBuilder private var content: some View {
@@ -109,9 +120,16 @@ struct ECGInstructionsSheet: View {
         }
     }
     
-    /// - parameter shouldOfferManualCompletion: whether the sheet should offer, via a button hidden behind a "more" menu, the user the ability to manually consider the ECG as completed.
-    init(shouldOfferManualCompletion: Bool, resultHandler: @escaping @MainActor (Bool) -> Void) {
-        self.shouldOfferManualCompletion = shouldOfferManualCompletion
+    /// - parameter resultHandler: Called once, when the participant recorded an ECG or said they can't (`true`), or closed the sheet (`false`).
+    init(resultHandler: @escaping @MainActor (Bool) -> Void) {
         self.resultHandler = resultHandler
+    }
+    
+    private func finish(success: Bool) {
+        guard !didFinish else {
+            return
+        }
+        didFinish = true
+        resultHandler(success)
     }
 }

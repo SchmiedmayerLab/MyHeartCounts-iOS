@@ -87,6 +87,10 @@ extension MyHeartCountsStandard: HealthKitConstraint {
         _ addedSamples: some Collection<Sample> & Sendable,
         ofType sampleType: SampleType<Sample>
     ) async throws -> HealthKitAnchorCommitAction? {
+        if sampleType.id == SampleType.electrocardiogram.id {
+            let dates = addedSamples.map(\.startDate)
+            await ecgTaskCompletion?.handleNewECGs(recordedAt: dates)
+        }
         try await Self.handleNewSamples(addedSamples, through: healthObservationUploadDependencies)
         return nil
     }
