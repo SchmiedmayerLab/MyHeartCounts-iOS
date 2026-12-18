@@ -20,6 +20,13 @@ import WatchConnectivity
 @Observable
 @MainActor
 final class WatchConnection: NSObject, Module, EnvironmentAccessible, Sendable {
+    enum PairingState: Hashable, Sendable {
+        /// WatchConnectivity hasn't told the app yet whether an Apple Watch is paired, e.g. since the session isn't activated yet.
+        case unknown
+        case paired
+        case notPaired
+    }
+    
     // swiftlint:disable attributes
     @ObservationIgnored @Dependency(HealthKit.self) private var healthKit
     // swiftlint:enable attributes
@@ -28,6 +35,10 @@ final class WatchConnection: NSObject, Module, EnvironmentAccessible, Sendable {
     ///
     /// - Note: This value being true might not necessarily mean that the Apple Watch is actually currently reachable and connected.
     private(set) var userHasWatch = false
+    /// Whether the user has an Apple Watch paired with their iPhone, once WatchConnectivity has told the app.
+    ///
+    /// Unlike ``userHasWatch``, this tells "no Apple Watch" apart from "not known yet".
+    private(set) var pairingState: PairingState = .unknown
     /// Indicates whether the current app's counterpart Apple Watch app is currently reachable and can receive/send messages.
     private(set) var isWatchAppReachable = false
     /// Indicates whether the current app's counterpart Apple Watch app is currently installed.
@@ -82,6 +93,14 @@ extension WatchConnection: WCSessionDelegate {
                 }
             }
             update(\.userHasWatch, \.isPaired)
+            let pairingState: PairingState = switch wcSession.activationState {
+            case .activated: wcSession.isPaired ? .paired : .notPaired
+            case .inactive, .notActivated: .unknown
+            @unknown default: .unknown
+            }
+            if self.pairingState != pairingState {
+                self.pairingState = pairingState
+            }
             update(\.isWatchAppInstalled, \.isWatchAppInstalled)
             update(\.isWatchAppReachable, \.isReachable)
         }

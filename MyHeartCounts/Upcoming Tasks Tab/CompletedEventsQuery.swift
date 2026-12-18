@@ -13,6 +13,8 @@ import SwiftUI
 
 
 /// Fetches all events the participant completed as part of a study enrollment, most recently completed first.
+///
+/// Skipped events (see ``GroveScheduler/Outcome/skipReason``) aren't included.
 @propertyWrapper
 @MainActor
 struct CompletedEventsQuery: DynamicProperty {
@@ -21,7 +23,12 @@ struct CompletedEventsQuery: DynamicProperty {
     
     var wrappedValue: [Event] {
         events
-            .filter { $0.isCompleted && $0.task.studyContext?.studyId == studyId }
+            .filter { event in
+                guard let outcome = event.outcome else {
+                    return false
+                }
+                return outcome.skipReason == nil && event.task.studyContext?.studyId == studyId
+            }
             .sorted { ($0.outcome?.completionDate ?? .distantPast) > ($1.outcome?.completionDate ?? .distantPast) }
     }
     

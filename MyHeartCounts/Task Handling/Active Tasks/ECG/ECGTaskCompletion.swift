@@ -16,10 +16,14 @@ import MHCStudyDefinition
 import SwiftUI
 
 
-/// Completes the participant's open ECG tasks once they record an ECG.
+/// Completes the participant's open ECG tasks once they record an ECG, and skips them for participants who can't record one.
 ///
 /// This also covers ECGs that were recorded without opening the task in the app, and ones that only reach the phone later.
 /// An ECG completes the open ECG tasks that are due on or before the day it was recorded (see ``ecg(recordedAt:completesTaskDueAt:calendar:)``).
+///
+/// Without a paired Apple Watch, due ECG tasks are skipped: they are completed, which stops their reminders, but with a
+/// ``Outcome/skipReason``, so that they don't count as done. Only due tasks are skipped, since skipping one schedules the next one.
+/// Once the participant pairs an Apple Watch, the next ECG task is no longer skipped.
 @Observable
 @MainActor
 final class ECGTaskCompletion: Module, EnvironmentAccessible {
@@ -29,6 +33,7 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
     @ObservationIgnored @Dependency(Scheduler.self) private var scheduler
     @ObservationIgnored @Dependency(StudyManager.self) private var studyManager: StudyManager?
     @ObservationIgnored @Dependency(Lifecycle.self) private var lifecycle
+    @ObservationIgnored @Dependency(WatchConnection.self) private var watchConnection
     // swiftlint:enable attributes
     
     /// When the most recent ECG the app has seen was recorded.
@@ -50,8 +55,10 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
             }
             Swift::Task { @MainActor in
                 await self?.checkForMissedECGs()
+                self?.skipTasksIfThereIsNoWatch()
             }
         }
+        observePairingState()
     }
     
     /// Handles new ECGs, which HealthKit delivered to the app.
@@ -63,6 +70,19 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
             latestECGDate = latest
         }
         completeOpenTasks(forECGRecordedAt: latest)
+    }
+    
+    /// Skips the due ECG tasks, e.g. because the participant says they can't record an ECG.
+    func skipDueTasks(because reason: TaskSkipReason) {
+        for event in openTasks() {
+            do {
+                try event.complete { outcome in
+                    outcome.skipReason = reason
+                }
+            } catch {
+                logger.error("Unable to skip ECG task: \(error)")
+            }
+        }
     }
     
     /// Looks for ECGs the app might have missed, e.g. because HealthKit didn't deliver them in the background.
@@ -81,6 +101,28 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
             handleNewECGs(recordedAt: latest.map(\.startDate))
         } catch {
             logger.error("Unable to look for missed ECGs: \(error)")
+        }
+    }
+    
+    /// Skips the due ECG tasks whenever the pairing state changes to "no Apple Watch".
+    ///
+    /// The pairing state becomes known shortly after launch, also on launches into the background.
+    /// Skipping a task then also cancels its reminder, if the task is already due.
+    private func observePairingState() {
+        withObservationTracking {
+            _ = watchConnection.pairingState
+        } onChange: { [weak self] in
+            // called before the new value is set; the task runs after that.
+            Swift::Task { @MainActor in
+                self?.skipTasksIfThereIsNoWatch()
+                self?.observePairingState()
+            }
+        }
+    }
+    
+    private func skipTasksIfThereIsNoWatch() {
+        if watchConnection.pairingState == .notPaired {
+            skipDueTasks(because: .noPairedAppleWatch)
         }
     }
     

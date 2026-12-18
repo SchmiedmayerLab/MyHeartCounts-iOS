@@ -16,6 +16,7 @@ import SwiftUI
 /// Explains how to record an ECG, and confirms once the participant recorded one.
 ///
 /// The sheet doesn't complete any ECG task itself: ``ECGTaskCompletion`` does that, whether or not the sheet is open.
+/// Saying "I Can't Record ECGs" skips the due ECG tasks.
 struct ECGInstructionsSheet: View {
     @Environment(\.dismiss)
     private var dismiss
@@ -63,7 +64,9 @@ struct ECGInstructionsSheet: View {
         Menu {
             Button {
                 // lets participants who can't record an ECG (e.g., without a suitable Apple Watch) move on from the task.
-                finish(success: true)
+                // the due ECG tasks get skipped rather than completed, so the sheet's caller mustn't complete one.
+                ecgTaskCompletion.skipDueTasks(because: .cannotRecordECGs)
+                finish(success: false)
                 dismiss()
             } label: {
                 Label("I Can't Record ECGs", systemSymbol: .applewatchSlash)
@@ -120,7 +123,8 @@ struct ECGInstructionsSheet: View {
         }
     }
     
-    /// - parameter resultHandler: Called once, when the participant recorded an ECG or said they can't (`true`), or closed the sheet (`false`).
+    /// - parameter resultHandler: Called once: with `true` when the participant recorded an ECG, and with `false` when they said they can't
+    ///     (which skips the due ECG tasks) or closed the sheet.
     init(resultHandler: @escaping @MainActor (Bool) -> Void) {
         self.resultHandler = resultHandler
     }

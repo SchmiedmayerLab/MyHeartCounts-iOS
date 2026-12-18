@@ -49,7 +49,8 @@ extension AchievementsManager {
     
     @MainActor
     private func recordCompletion(_ outcome: Outcome, studyId: UUID) {
-        guard outcome.task.studyContext?.studyId == studyId else {
+        // skipped tasks don't count as completed.
+        guard outcome.task.studyContext?.studyId == studyId, outcome.skipReason == nil else {
             return
         }
         record(.completeTask, timestamp: outcome.completionDate)
