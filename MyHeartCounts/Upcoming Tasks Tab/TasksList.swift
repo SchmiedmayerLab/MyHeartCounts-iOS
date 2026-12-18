@@ -302,8 +302,14 @@ extension Scheduler {
     /// or replaced by a new version of its task (e.g., completing a study task can schedule the task's next occurrence as a new version).
     /// Completing such an `Event` value would add an outcome for an occurrence that is already done, or no longer exists.
     func isStillOpen(_ event: Event) -> Bool {
-        let range = event.occurrence.start..<event.occurrence.start.addingTimeInterval(1)
-        let events = (try? queryEvents(forTaskWithId: event.task.id, in: range)) ?? []
+        // the range needs to extend past the time the event's task version became effective, which can be after the occurrence:
+        // e.g., a task scheduled for the moment of enrollment only gets created a bit later.
+        // all task versions effective in the range are considered, each only for the occurrences it is responsible for,
+        // so an occurrence that a newer version replaced isn't found.
+        let start = event.occurrence.start
+        let range = start..<max(start, event.task.effectiveFrom).addingTimeInterval(1)
+        let taskId = event.task.id
+        let events = (try? queryEvents(for: range, predicate: #Predicate<Task> { $0.id == taskId })) ?? []
         return events.contains { $0.id == event.id && !$0.isCompleted }
     }
 }
