@@ -32,6 +32,7 @@ struct AccountSheet: View {
     @Environment(ConsentManager.self) private var consentManager: ConsentManager?
     @Environment(HistoricalHealthSamplesExportManager.self) private var historicalDataExportMgr
     @Environment(ManagedFileUpload.self) private var managedFileUpload
+    @Environment(MyHeartCountsStandard.self) private var standard
     @Environment(SensorKitDataFetcher.self) private var sensorKitDataFetcher
     @Environment(StudyManager.self) private var studyManager
     // swiftlint:enable attributes
@@ -41,6 +42,8 @@ struct AccountSheet: View {
     @State private var isPresentingFeedbackSheet = false
     @State private var withdrawalSigning: WithdrawalSigningRequest?
     @State private var activeAccountAction: AccountAction?
+    /// Whether the participant's most recent consent agreed to the trial (the UK study's eCoach), if known.
+    @State private var trialConsent: Bool? // swiftlint:disable:this discouraged_optional_boolean
     
     @AccountFeatureFlagQuery(.isDebugModeEnabled)
     private var debugModeEnabled
@@ -88,6 +91,9 @@ struct AccountSheet: View {
             }
         }
         .accessibilityIdentifier("MHC:AccountSheet")
+        .task(id: account.details?.didOptInToTrial) {
+            await updateTrialConsent()
+        }
         .viewStateAlert(state: $viewState)
         .accountActionAlert(currentAction: $activeAccountAction, perform: performAccountAction)
     }
@@ -202,7 +208,7 @@ struct AccountSheet: View {
         NavigationLink("View Participation Stats") {
             ParticipationStatsView(enrollment: enrollment)
         }
-        PostTrialNudgesToggle()
+        trialToggles
         UpdateComorbiditiesButton()
         NavigationLink("Review Consent Forms") {
             SignedConsentForms()
@@ -300,9 +306,53 @@ extension AccountSheet {
 
 
 extension AccountSheet {
-    private struct PostTrialNudgesToggle: View {
+    /// The toggles for the trial's coaching messages.
+    ///
+    /// Participants who agreed to the trial (the UK study's eCoach) in their consent can leave it, and rejoin it later, without leaving the study;
+    /// the post-trial nudges toggle shows while they take part.
+    @ViewBuilder private var trialToggles: some View {
+        let isTakingPart = account.details?.didOptInToTrial == true
+        if isTakingPart || trialConsent == true {
+            let studyVariant = DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
+            AccountDetailToggle(
+                \.didOptInToTrial,
+                title: studyVariant.localized(stanford: "TRIAL_TOGGLE_TITLE", imperial: "ECOACH_TOGGLE_TITLE"),
+                subtitle: studyVariant.localized(stanford: "TRIAL_TOGGLE_SUBTITLE", imperial: "ECOACH_TOGGLE_SUBTITLE")
+            )
+        }
+        if isTakingPart {
+            AccountDetailToggle(
+                \.postTrialNudgesOptIn,
+                title: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_TITLE",
+                subtitle: "POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_SUBTITLE"
+            )
+        }
+    }
+    
+    private func updateTrialConsent() async {
+        guard trialConsent == nil else {
+            return
+        }
+        if account.details?.didOptInToTrial == true {
+            // only participants whose consent agreed to the trial take part in it;
+            // remembering this keeps the toggle visible after they switch it off.
+            trialConsent = true
+        } else {
+            trialConsent = await standard.latestConsentAgreesToTrial()
+        }
+    }
+}
+
+
+extension AccountSheet {
+    /// A toggle that edits one of the participant's boolean account details.
+    private struct AccountDetailToggle: View {
         @Environment(Account.self)
         private var account
+        
+        private let keyPath: WritableKeyPath<AccountDetails, Bool?> & Sendable // swiftlint:disable:this discouraged_optional_boolean
+        private let title: LocalizedStringResource
+        private let subtitle: LocalizedStringResource
         
         @State private var value = false
         @State private var updateTask: Task<Void, Never>?
@@ -311,13 +361,13 @@ extension AccountSheet {
         var body: some View {
             Toggle(isOn: $value) {
                 VStack(alignment: .leading) {
-                    Text("POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_TITLE")
-                    Text("POST_TRIAL_ACTIVITY_NUDGES_TOGGLE_SUBTITLE")
+                    Text(title)
+                    Text(subtitle)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .onChange(of: account.details?.postTrialNudgesOptIn ?? false, initial: true) { _, newValue in
+            .onChange(of: account.details?[keyPath: keyPath] ?? false, initial: true) { _, newValue in
                 shouldHandleUpdates = false
                 value = newValue
                 shouldHandleUpdates = true
@@ -331,13 +381,23 @@ extension AccountSheet {
                     do {
                         try await Task.sleep(for: .seconds(0.25))
                         var details = AccountDetails()
-                        details.postTrialNudgesOptIn = newValue
+                        details[keyPath: keyPath] = newValue
                         try await account.accountService.updateAccountDetails(AccountModifications(modifiedDetails: details))
                     } catch {
                         // we silently ignore the error here
                     }
                 }
             }
+        }
+        
+        init(
+            _ keyPath: WritableKeyPath<AccountDetails, Bool?> & Sendable, // swiftlint:disable:this discouraged_optional_boolean
+            title: LocalizedStringResource,
+            subtitle: LocalizedStringResource
+        ) {
+            self.keyPath = keyPath
+            self.title = title
+            self.subtitle = subtitle
         }
     }
 }
@@ -365,45 +425,54 @@ extension AccountSheet {
             }
             .accessibilityElement()
             .accessibilityIdentifier("MHC:AboutRow")
-            .sheet(isPresented: $showExtendedInfo) { // swiftlint:disable:this closure_body_length
+            .sheet(isPresented: $showExtendedInfo) {
                 NavigationStack {
-                    Form {
-                        Section {
-                            let bundle = Bundle.main
-                            LabeledContent("Version" as String, value: bundle.appVersion)
-                            LabeledContent("Build" as String, value: bundle.appBuildNumber?.description ?? "n/a")
+                    extendedInfoForm
+                        .navigationTitle("Extended Info" as String)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                DismissButton()
+                            }
                         }
-                        Section {
-                            LabeledContent("Project ID" as String, value: FirebaseApp.app()?.options.projectID ?? "n/a")
-                            LabeledContent("Account ID" as String, value: account.details?.accountId ?? "n/a")
-                            LabeledContent(
-                                "Study Variant" as String,
-                                value: DeferredConfigLoading.currentStudyVariant.effective()?.rawValue ?? "n/a"
-                            )
-                            LabeledContent("Study Backend" as String, value: DeferredConfigLoading.activeFirebaseConfig?.description ?? "n/a")
-                        }
-                        Section {
-                            LabeledContent("Study Revision (enrolled)" as String, value: enrollments.first?.studyRevision.description ?? "n/a")
-                            LabeledContent(
-                                "Study Revision (fetched)" as String,
-                                value: (try? studyBundleLoader.studyBundle?.get())?.studyDefinition.studyRevision.description ?? "n/a"
-                            )
-                            LabeledContent(
-                                "lastSignedConsentVersion" as String,
-                                value: account.details?.lastSignedConsentVersion?.description ?? "n/a"
-                            )
-                        }
-                    }
-                    .navigationTitle("Extended Info" as String)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            DismissButton()
-                        }
-                    }
                 }
                 .presentationDetents([.medium, .large])
                 .accessibilityIdentifier("MHC:AboutRow:ExtendedInfoSheet")
+            }
+        }
+
+        private var extendedInfoForm: some View {
+            Form {
+                Section {
+                    let bundle = Bundle.main
+                    LabeledContent("Version" as String, value: bundle.appVersion)
+                    LabeledContent("Build" as String, value: bundle.appBuildNumber?.description ?? "n/a")
+                }
+                Section {
+                    LabeledContent("Project ID" as String, value: FirebaseApp.app()?.options.projectID ?? "n/a")
+                    LabeledContent("Account ID" as String, value: account.details?.accountId ?? "n/a")
+                    LabeledContent(
+                        "Study Variant" as String,
+                        value: DeferredConfigLoading.currentStudyVariant.effective()?.rawValue ?? "n/a"
+                    )
+                    LabeledContent("Study Backend" as String, value: DeferredConfigLoading.activeFirebaseConfig?.description ?? "n/a")
+                    LabeledContent("Storage Bucket" as String, value: FirebaseApp.app()?.options.storageBucket ?? "n/a")
+                    LabeledContent(
+                        "Data Collection Bucket" as String,
+                        value: DeferredConfigLoading.activeDataCollectionBucket ?? "n/a (uses Storage Bucket)"
+                    )
+                }
+                Section {
+                    LabeledContent("Study Revision (enrolled)" as String, value: enrollments.first?.studyRevision.description ?? "n/a")
+                    LabeledContent(
+                        "Study Revision (fetched)" as String,
+                        value: (try? studyBundleLoader.studyBundle?.get())?.studyDefinition.studyRevision.description ?? "n/a"
+                    )
+                    LabeledContent(
+                        "lastSignedConsentVersion" as String,
+                        value: account.details?.lastSignedConsentVersion?.description ?? "n/a"
+                    )
+                }
             }
         }
     }

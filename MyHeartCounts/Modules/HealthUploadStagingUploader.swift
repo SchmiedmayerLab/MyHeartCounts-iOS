@@ -86,51 +86,6 @@ enum HealthUploadBatch {
         }
     }
 
-    /// Compresses one Bundle, and hands it to `stage` as a file under its H17 name.
-    static func stageFile(_ bundle: ExchangeGraph, typePrefix: String, through stage: (URL) async throws -> Void) async throws {
-        try await stageFile(
-            try bundle.json.compressed(using: Zstd.self),
-            filename: filename(typePrefix: typePrefix, provenanceFullURLs: bundle.provenanceFullURLs, fileExtension: "json.zstd"),
-            through: stage
-        )
-    }
-
-    /// Packs records fresh from the exporter and hands each Bundle's file to `stage`: one Bundle, unless the batch is past
-    /// the packer's caps. A record no one-record Bundle can carry costs only itself: it goes to `stageUnreadable` as an
-    /// `unreadable_` object, and the batch still completes.
-    ///
-    /// A batch has no size limit, and a parsed Bundle costs several times its bytes, so the records are packed and staged
-    /// `recordsPerPass` at a time, by default the packer's record cap. Only one pass's Bundles are alive at once.
-    ///
-    /// - throws: ``PackingError/recordsOfAnotherSubject(count:)`` when one exporter's records name several subjects; the batch
-    ///     then stays unacknowledged.
-    static func stage(
-        _ records: [ExchangeRecord],
-        sampleType: String,
-        packedAt: Date,
-        recordsPerPass: Int = 2_000,
-        makeBundle: MakeBundle = packBundle,
-        stage: (URL) async throws -> Void,
-        stageUnreadable: (URL) async throws -> Void
-    ) async throws {
-        for pass in records.chunks(ofCount: recordsPerPass) {
-            let entries = pass.map { (rowID: UUID(), record: $0) }
-            let packed = HealthUploadStagingUploader.packChunk(entries, kind: .active, packedAt: packedAt, makeBundle: makeBundle)
-            HealthUploadIntegrityEvent.report(packed.tally, sampleType: sampleType, to: HealthUploadIntegrityEvent.log)
-            guard packed.otherSubject.isEmpty else {
-                throw PackingError.recordsOfAnotherSubject(count: packed.otherSubject.count)
-            }
-            for bundle in packed.bundles {
-                try await stageFile(bundle, typePrefix: sampleType, through: stage)
-            }
-            let failedAlone = Set(packed.failedAlone)
-            for entry in entries where failedAlone.contains(entry.rowID) {
-                let object = try UploadObject.unreadable(entry.record, sampleType: sampleType)
-                try await stageFile(object.contents, filename: object.filename, through: stageUnreadable)
-            }
-        }
-    }
-
     /// One JSON array of `elements`, each spliced in verbatim as the bytes `json` gives for it.
     static func jsonArray<Element>(
         _ elements: some Sequence<Element>,

@@ -8,6 +8,7 @@
 
 @preconcurrency import FirebaseFirestore
 import Foundation
+import GroveAccount
 import MyHeartCountsShared
 import SwiftUI
 
@@ -22,6 +23,8 @@ struct DailyNudge: DynamicProperty {
     
     @Environment(\.calendar)
     private var cal
+    @Environment(Account.self)
+    private var account: Account?
     
     @MHCFirestoreQuery(
         collection: .user(path: "notificationHistory"),
@@ -34,6 +37,10 @@ struct DailyNudge: DynamicProperty {
     var wrappedValue: Nudge? {
         if FeatureFlags.isTakingDemoScreenshots {
             return .demoNudge
+        }
+        // the nudges are the trial's coaching messages; participants who left the trial stop seeing them right away
+        guard account?.details?.didOptInToTrial == true else {
+            return nil
         }
         guard let notificaton = notifications.first else {
             return nil

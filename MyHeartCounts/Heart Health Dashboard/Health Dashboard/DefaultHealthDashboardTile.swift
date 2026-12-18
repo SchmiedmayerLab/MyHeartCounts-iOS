@@ -24,6 +24,7 @@ struct DefaultHealthDashboardTile: View {
     enum QueryInput {
         /// blood glucose, from the server-side stats documents: individual readings, and continuous glucose monitors' hourly aggregates.
         case bloodGlucose
+        /// fetch the data from the sample type's `HealthObservations_*` documents (for the custom types without stats documents)
         case firestore(CustomQuantitySampleType)
         /// fetch the data from the server-side stats documents (see ``StatsDocumentsQuery``)
         case statsDocuments(HealthStatsMetric)
@@ -64,10 +65,11 @@ struct DefaultHealthDashboardTile: View {
                 interval: config.chartConfig.aggregationInterval
             )
         case .statsDocuments(let metric):
-            return .init(
-                kind: .init(metric.sampleType.hkSampleType.aggregationStyle),
-                interval: config.chartConfig.aggregationInterval
-            )
+            let kind: StatisticsAggregationOption = switch metric.sampleType {
+            case .healthKit(let sampleType): .init(sampleType.hkSampleType.aggregationStyle)
+            case .custom(let sampleType): sampleType.aggregationKind
+            }
+            return .init(kind: kind, interval: config.chartConfig.aggregationInterval)
         case .firestore(let sampleType):
             return .init(
                 kind: sampleType.aggregationKind,
@@ -92,7 +94,7 @@ struct DefaultHealthDashboardTile: View {
             aggregationMode: aggregationStrategy,
             timeRange: config.timeRange
         ) { samples in
-            innerView(for: samples, sampleType: .healthKit(metric.sampleType))
+            innerView(for: samples, sampleType: metric.sampleType)
         }
     }
     

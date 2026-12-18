@@ -194,6 +194,7 @@ extension DefaultHealthDashboardTile {
     
     enum DataSource: Sendable {
         case healthKit(SampleTypeProxy)
-        case firebase(CustomQuantitySampleType)
+        /// One of MHC's custom types: from the stats documents if it has a ``HealthStatsMetric``, otherwise from its `HealthObservations_*` documents.
+        case custom(CustomQuantitySampleType)
     }
 }

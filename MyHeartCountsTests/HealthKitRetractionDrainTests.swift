@@ -35,7 +35,7 @@ struct HealthKitRetractionDrainTests {
 
         init(file: URL) throws {
             name = file.lastPathComponent
-            payload = try Data(contentsOf: file).decompressed(using: Zstd.self)
+            payload = try stagedPayload(named: name, contents: Data(contentsOf: file))
         }
     }
 
@@ -159,7 +159,7 @@ struct HealthKitRetractionDrainTests {
         #expect(chunk.name == HealthUploadBatch.filename(
             typePrefix: HKQuantityTypeIdentifier.stepCount.rawValue,
             provenanceFullURLs: records.map(\.version.fullURL),
-            fileExtension: "json.zstd"
+            fileExtension: "zip"
         ))
         #expect(try staging.isEmpty)
     }

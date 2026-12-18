@@ -83,18 +83,11 @@ struct CVHScore: DynamicProperty {
     @MHCFirestoreQuery(sampleType: .mentalWellbeingScore, timeRange: .last(months: 2))
     private var mentalWellbeingScores
     
-    @MHCFirestoreQuery(sampleType: .bloodLipids, timeRange: .last(months: 2))
-    private var bloodLipids
-    
     @MHCFirestoreQuery(sampleType: .nicotineExposure, timeRange: .last(months: 2))
     private var nicotineExposure
     
-    // the most recent HbA1c value, however old (see `BloodGlucoseScoreSource`).
-    @MHCFirestoreQuery(sampleType: .hbA1c, timeRange: .ever)
-    private var hbA1cSamples
-    
     // MARK: server-side stats documents
-    // (the dashboard's sole data source for the HealthKit-derived metrics; see `StatsDocumentsQuery`.)
+    // (the dashboard's sole data source for the HealthKit-derived metrics, LDL cholesterol, and HbA1c; see `StatsDocumentsQuery`.)
     
     @StatsDocumentsQuery<QuantitySample>(metric: .exerciseTime, timeRange: .last(days: 7).offset(by: .init(day: -1)), aggregationKind: .sum)
     private var statsExerciseTime
@@ -131,6 +124,13 @@ struct CVHScore: DynamicProperty {
     
     @StatsDocumentsQuery<BloodGlucoseStatsSample>(bloodGlucoseReadingsIn: .last(months: 3))
     private var statsBloodGlucoseReadings
+    
+    @StatsDocumentsQuery<QuantitySample>(metric: .ldlCholesterol, timeRange: .last(months: 2), aggregationKind: .avg)
+    private var statsLdlCholesterol
+    
+    // the most recent HbA1c value, however old (see `BloodGlucoseScoreSource`).
+    @StatsDocumentsQuery<QuantitySample>(metric: .hbA1c, timeRange: .ever, aggregationKind: .avg)
+    private var statsHbA1c
     
     
     /// the composite CVH score, in the range of `0...1`. `nil` if there aren't enough input values to compute a score
@@ -322,7 +322,7 @@ extension CVHScore {
     }
     
     var bloodLipidsScore: ScoreResult {
-        Self.bloodLipidsScore(for: bloodLipids.first)
+        Self.bloodLipidsScore(for: statsLdlCholesterol.last)
     }
     
     /// The blood glucose score, from either the most recent HbA1c value or the most recent fasting blood glucose reading
@@ -335,7 +335,7 @@ extension CVHScore {
     var bloodGlucoseScore: ScoreResult {
         // the component keeps the blood glucose sample type (and with it its title and detail view), whichever measurement it's scored from.
         let sampleType = MHCSampleType.healthKit(.quantity(.bloodGlucose))
-        let hbA1c = hbA1cSamples.first
+        let hbA1c = statsHbA1c.last
         let reading = statsBloodGlucoseReadings.last { $0.mealTime != .afterMeal }
         switch BloodGlucoseScoreSource(hbA1cDate: hbA1c?.startDate, fastingReadingDate: reading?.date) {
         case .hbA1c:

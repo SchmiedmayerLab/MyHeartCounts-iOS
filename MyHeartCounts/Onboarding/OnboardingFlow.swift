@@ -6,7 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-import Grove
 @_spi(TestingSupport)
 import GroveAccount
 import GroveFirebaseAccount
@@ -121,6 +120,7 @@ extension OnboardingStep {
     static let disclaimer2 = Self(rawValue: "disclaimer2")
     static let disclaimer3 = Self(rawValue: "disclaimer3")
     static let disclaimer4 = Self(rawValue: "disclaimer4")
+    static let disclaimer5 = Self(rawValue: "disclaimer5")
     static let comprehension = Self(rawValue: "comprehension")
     static let participantInformation = Self(rawValue: "participantInformation")
     static let consent = Self(rawValue: "consent")

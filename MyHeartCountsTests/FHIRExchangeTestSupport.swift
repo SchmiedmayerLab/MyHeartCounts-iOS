@@ -8,9 +8,11 @@
 
 import Foundation
 import GroveFHIRContract
+import GroveFoundation
 import GroveHealthKitFHIR
 import HealthKit
 @testable import MyHeartCounts
+import MyHeartCountsShared
 import Synchronization
 
 
@@ -127,4 +129,14 @@ extension HealthUploadBatch {
 /// back here lists its entries in the Bundle's order, and its `json` can differ from the `json` it was staged as.
 func packedRecords(in json: Data, kind: ExchangeGraph.Kind = .active) throws -> [ExchangeRecord] {
     try ExchangeGraph(validating: json, kind: kind).records()
+}
+
+
+/// What a staged upload object holds: the Bundle of an upload archive (`.zip`), or the decompressed bytes of any other
+/// object, such as a legacy array.
+func stagedPayload(named name: String, contents: Data) throws -> Data {
+    guard name.hasSuffix(".zip") else {
+        return try contents.decompressed(using: Zstd.self)
+    }
+    return try UploadBatchArchive.Reader(contents).bundle()
 }

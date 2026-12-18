@@ -86,11 +86,16 @@ extension MyHeartCountsStandard {
     }
     
     /// - parameter locale: is the one the questionnaire was rendered in; its language becomes `QuestionnaireResponse.language`.
+    /// - parameter countsAsCompletedQuestionnaire: Whether the response counts towards the questionnaire achievements; `false`
+    ///     for questionnaires that only collect a measurement (see ``DashboardEntryQuestionnaire``).
+    /// - returns: The response's id, which is also its Firestore document's id.
+    @discardableResult
     nonisolated func add(
         _ responses: GroveQuestionnaire.QuestionnaireResponses,
         renderedIn locale: Locale,
-        authoredDate: QuestionnaireAuthorDate = .now
-    ) async throws {
+        authoredDate: QuestionnaireAuthorDate = .now,
+        countsAsCompletedQuestionnaire: Bool = true
+    ) async throws -> String {
         let submission = try await self.questionnaireSubmissionContext()
         let writerContext = try QuestionnaireWriterContext.current(
             applicationIdentifierSystem: FHIRExchangeIdentifiers.application,
@@ -117,9 +122,10 @@ extension MyHeartCountsStandard {
             .document(id)
         try Self.enqueueQuestionnaireResponse(response, to: document)
         await parseIfApplicable(response, in: submission)
-        if let timestamp = try? response.authored?.value?.asNSDate() {
+        if countsAsCompletedQuestionnaire, let timestamp = try? response.authored?.value?.asNSDate() {
             await achievementsManager?.record(.completeQuestionnaire, timestamp: timestamp)
         }
+        return id
     }
 }
 

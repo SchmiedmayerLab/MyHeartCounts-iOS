@@ -94,6 +94,13 @@ enum FeatureFlags {
     static var enableHealthRecords: Bool {
         LaunchOptions.launchOptions[.enableHealthRecords]
     }
+
+    /// Disables ``DeferredConfigLoading/resetOnboardingIfNotEnrolled()``, bringing back the empty screen it fixes.
+    ///
+    /// Exists so that the UI tests can reproduce that empty screen.
+    static var disableOnboardingResetWithoutEnrollment: Bool {
+        LaunchOptions.launchOptions[.disableOnboardingResetWithoutEnrollment]
+    }
 }
 
 
@@ -101,7 +108,8 @@ extension LaunchOptions {
     static let disableFirebase = LaunchOption<Bool>("--disableFirebase", default: false)
     static let useFirebaseEmulator = LaunchOption<Bool>("--useFirebaseEmulator", default: false)
     static let overrideFirebaseConfig = LaunchOption<DeferredConfigLoading.FirebaseConfigSelector?>("--overrideFirebaseConfig", default: nil)
-    
+    static let disableOnboardingResetWithoutEnrollment = LaunchOption<Bool>("--disableOnboardingResetWithoutEnrollment", default: false)
+
     static let disableAutomaticBulkHealthExport = LaunchOption<Bool>("--disableAutomaticBulkHealthExport", default: false)
     static let measureExporterThroughput = LaunchOption<Bool>("--measureExporterThroughput", default: false)
     static let recordHealthKitExportLog = LaunchOption<Bool>("--recordHealthKitExportLog", default: false)

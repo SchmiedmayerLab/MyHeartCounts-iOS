@@ -69,3 +69,16 @@ extension HKUnit {
         HealthKitCatalog.unit(forUnitSpelling: unitString) ?? producerUnitAliases[unitString]
     }
 }
+
+
+extension HKObject {
+    /// The metadata key under which MHC records the id of the questionnaire response through which the participant entered a sample
+    /// (see ``DashboardEntryQuestionnaire``).
+    static let questionnaireResponseIDMetadataKey = "MHCQuestionnaireResponseID"
+
+    /// Whether the server writes this sample's stats entries itself, from the questionnaire response through which the participant
+    /// entered it. The HealthKit stats skip such samples, which would otherwise appear twice on the dashboard.
+    var hasServerWrittenStats: Bool {
+        metadata?[Self.questionnaireResponseIDMetadataKey] != nil
+    }
+}

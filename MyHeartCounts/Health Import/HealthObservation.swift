@@ -62,6 +62,9 @@ enum PreparedHealthObservationFHIRPayload {
         let content: Content
         let sourceID: UUID
         let sourceTypeIdentifier: String
+        /// The time span the entry's sample covers, which its upload archive's batch info sums up; `nil` for a resource
+        /// the app modelled itself.
+        var sampleTimeRange: Swift::Range<Date>?
 
         /// The entry's exchange record.
         ///
@@ -102,6 +105,11 @@ extension HKSample: HealthObservation {
 
     var sampleTypeIdentifier: String {
         sampleType.identifier
+    }
+
+    /// The time span the sample covers.
+    var sampleTimeRange: Swift::Range<Date> {
+        Swift::min(startDate, endDate)..<Swift::max(startDate, endDate)
     }
     
     static func export(
@@ -181,7 +189,11 @@ extension HealthKitFHIRExporter {
         ///
         /// Grove never queries HealthKit, so an ECG's waveform and correlated symptoms are fetched here; each
         /// symptom becomes a record of its own. Every other sample is its own record.
-        case healthKit(HealthKit)
+        ///
+        /// A clinical record's files are copied into `attachmentDirectory` too (see ``ClinicalRecordAttachments``), which
+        /// the caller removes once it has archived them; a clinical record without one is refused, as its files would
+        /// otherwise be lost.
+        case healthKit(HealthKit, attachmentDirectory: URL? = nil)
         /// The records of samples MHC created and couldn't save into HealthKit (see ``UnsavedHealthKitSample``).
         ///
         /// Each sample is its own record, which states MHC as the sample's source, as HealthKit would have had MHC
@@ -206,7 +218,20 @@ extension HealthKitFHIRExporter {
         
         func record(for sample: HKSample) async throws -> Record {
             switch self {
-            case .healthKit(let healthKit):
+            case let .healthKit(healthKit, attachmentDirectory):
+                if let clinicalRecord = sample as? HKClinicalRecord {
+                    guard let attachmentDirectory else {
+                        throw ClinicalRecordAttachments.Failure.noAttachmentDirectory
+                    }
+                    return .clinicalRecord(
+                        clinicalRecord,
+                        attachments: try await ClinicalRecordAttachments.copy(
+                            of: clinicalRecord,
+                            from: healthKit.healthStore,
+                            into: attachmentDirectory
+                        )
+                    )
+                }
                 guard let electrocardiogram = sample as? HKElectrocardiogram else {
                     return .sample(sample)
                 }
@@ -238,10 +263,11 @@ extension HealthKitFHIRExporter {
     /// The on-device memory check confirms the value.
     static let voltageBudget = 8 * 15_360
 
-    /// Hands a record's entry to `receive`, or returns the refusal; a refusal is logged without the sample's HealthKit
-    /// UUID, which must not propagate into logs.
+    /// Hands a record's entry to `receive`, with the time span `timeRange` of its sample, or returns the refusal; a refusal
+    /// is logged without the sample's HealthKit UUID, which must not propagate into logs.
     private static func deliver(
         _ export: Export,
+        timeRange: Swift::Range<Date>?,
         to receive: (PreparedHealthObservationFHIRPayload.Entry) throws -> Void
     ) throws -> PreparedHealthObservationFHIRPayload.Refusal? {
         switch export.outcome {
@@ -249,7 +275,8 @@ extension HealthKitFHIRExporter {
             try receive(PreparedHealthObservationFHIRPayload.Entry(
                 content: .record(record),
                 sourceID: export.source.uuid,
-                sourceTypeIdentifier: export.source.typeIdentifier
+                sourceTypeIdentifier: export.source.typeIdentifier,
+                sampleTimeRange: timeRange
             ))
             return nil
         case .refused(let reason):
@@ -276,6 +303,8 @@ extension HealthKitFHIRExporter {
         var warnings = WarningReport()
         var pending: [Record] = []
         var pendingVoltageMeasurements = 0
+        // Every sample a pending record exports, an ECG's correlated symptoms included, by its UUID.
+        var timeRanges: [UUID: Swift::Range<Date>] = [:]
         func flush() async throws {
             guard !pending.isEmpty else {
                 return
@@ -283,11 +312,12 @@ extension HealthKitFHIRExporter {
             try await export(records: pending, at: instant) { export in
                 try Swift::Task.checkCancellation()
                 warnings.add(export)
-                if let refusal = try Self.deliver(export, to: receive) {
+                if let refusal = try Self.deliver(export, timeRange: timeRanges[export.source.uuid], to: receive) {
                     refusals.append(refusal)
                 }
             }
             pending.removeAll(keepingCapacity: true)
+            timeRanges.removeAll(keepingCapacity: true)
             pendingVoltageMeasurements = 0
         }
         for sample in samples {
@@ -297,7 +327,14 @@ extension HealthKitFHIRExporter {
             if voltageMeasurements > 0, pendingVoltageMeasurements + voltageMeasurements > Self.voltageBudget {
                 try await flush()
             }
-            pending.append(try await recordProvider.record(for: sample))
+            let record = try await recordProvider.record(for: sample)
+            timeRanges[sample.uuid] = sample.sampleTimeRange
+            if case let .electrocardiogram(_, voltages: _, symptoms: symptoms) = record {
+                for symptom in symptoms {
+                    timeRanges[symptom.uuid] = symptom.sampleTimeRange
+                }
+            }
+            pending.append(record)
             pendingVoltageMeasurements += voltageMeasurements
         }
         try await flush()
@@ -317,8 +354,6 @@ extension FHIRResource {
     var encodableUnderlyingResource: any Encodable {
         switch self {
         case .r4(let resource):
-            resource
-        case .dstu2(let resource):
             resource
         }
     }

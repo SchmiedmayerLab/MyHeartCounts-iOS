@@ -296,18 +296,20 @@ enum DeferredConfigLoading { // swiftlint:disable:this type_body_length
     @MainActor
     static func initialAppLaunchConfig() throws(LoadingError) -> [any Module] {
         let studyVariant = LocalPreferencesStore.standard[.enrolledStudyVariant] ?? .stanford
-        return if FeatureFlags.disableFirebase {
-            baseModules(preferredLocale: .autoupdatingCurrent)
+        if FeatureFlags.disableFirebase {
+            return baseModules(preferredLocale: .autoupdatingCurrent)
         } else if let selector = FeatureFlags.overrideFirebaseConfig {
-            try config(for: selector, studyVariant: studyVariant)
+            return try config(for: selector, studyVariant: studyVariant)
         } else if let selector = LocalPreferencesStore.standard[.enrolledFirebaseConfig],
                   LocalPreferencesStore.standard[.onboardingFlowComplete] || !StudyManager().studyEnrollments.isEmpty {
             // Completed onboarding takes the original restoration path without inspecting the study store.
             // Otherwise, only restore an actual (possibly unfinished) enrollment, not an abandoned region selection.
             // Leave the saved value untouched, including when it isn't restored.
-            try config(for: selector, studyVariant: studyVariant)
+            return try config(for: selector, studyVariant: studyVariant)
         } else {
-            []
+            // Nothing to restore; Firebase gets loaded once the onboarding has selected a region.
+            resetOnboardingIfNotEnrolled()
+            return []
         }
     }
     
@@ -515,6 +517,30 @@ extension DeferredConfigLoading {
         let prefs = LocalPreferencesStore.standard
         prefs[.enrolledFirebaseConfig] = nil
         prefs[.enrolledStudyVariant] = nil
+    }
+
+    /// Marks the onboarding as incomplete if there is no saved Firebase config for it to go with.
+    ///
+    /// A launch only loads Firebase, and with it the account, for a saved ``LocalPreferenceKeys/enrolledFirebaseConfig``.
+    /// Without one, a completed onboarding leaves the root view with nothing to display, on every launch.
+    /// The logout cleanup clears the saved config right away, but an explicit logout only resets the onboarding a moment
+    /// later, which a killed app never gets to.
+    @MainActor
+    static func resetOnboardingIfNotEnrolled() {
+        let prefs = LocalPreferencesStore.standard
+        guard prefs[.onboardingFlowComplete], prefs[.enrolledFirebaseConfig] == nil else {
+            return
+        }
+        guard !FeatureFlags.disableOnboardingResetWithoutEnrollment else {
+            logger.notice("Onboarding is complete without a saved Firebase config; not resetting it (disabled via launch option)")
+            return
+        }
+        // The test environment loads Firebase itself, and marks the onboarding as complete when it logs in.
+        guard LaunchOptions.launchOptions[.setupTestEnvironment] == .disabled else {
+            return
+        }
+        logger.notice("Onboarding is complete without a saved Firebase config; showing the onboarding again")
+        prefs[.onboardingFlowComplete] = false
     }
 }
 

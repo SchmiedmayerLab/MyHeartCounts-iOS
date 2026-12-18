@@ -1,5 +1,5 @@
 {
-  "originHash" : "d819ec7a5252deda586d0f4e5a64dc59306d449c50ebb7787b928894ff34e92a",
+  "originHash" : "dbb454fa11393e5dff26034dee8061c0364e0fb2db803a9d4419543082a79278",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SchmiedmayerLab/Grove.git",
       "state" : {
-        "revision" : "474e3c110e9d83a4d61849506a969d4db391349b",
-        "version" : "0.3.0-beta.17"
+        "revision" : "d0eb384368f15fef8aaa88d32842475dbd8a5aa2",
+        "version" : "0.3.0-beta.20"
       }
     },
     {
@@ -141,7 +141,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git",
       "state" : {
-        "revision" : "9a9abf75f426c019a3a3b238147a6f15731f3cdc"
+        "revision" : "e987f792d95df7e924b247021d0c1997422f6743",
+        "version" : "0.4.0-beta.1"
       }
     },
     {
@@ -187,15 +188,6 @@
       "state" : {
         "revision" : "f4a19a3c313dc2616c70bb49d29a799fb16be837",
         "version" : "2.4.1"
-      }
-    },
-    {
-      "identity" : "researchkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/SchmiedmayerLab/ResearchKit.git",
-      "state" : {
-        "revision" : "b5d6883f0b3479480601b7e0649b377a35eb3eaa",
-        "version" : "3.1.5"
       }
     },
     {

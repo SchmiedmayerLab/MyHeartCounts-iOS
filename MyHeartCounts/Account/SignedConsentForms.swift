@@ -23,6 +23,8 @@ import SwiftUI
 struct SignedConsentForms: View {
     @Environment(Account.self)
     private var account: Account?
+    @Environment(ConsentManager.self)
+    private var consentManager: ConsentManager?
     
     private let storage = Storage.storage()
     @State private var files: [StorageReference] = []
@@ -34,9 +36,24 @@ struct SignedConsentForms: View {
             if account == nil {
                 ContentUnavailableView("Not logged in", systemSymbol: .personSlash)
             } else {
-                ForEach(files, id: \.self) { file in
-                    ConsentFileRow(file: file, fileBeingFetched: $fileBeingFetched, presentedFile: $presentedFile)
-                        .disabled(fileBeingFetched != nil && fileBeingFetched != file)
+                // the current version of the study's Participant Information Sheet, which participants read before signing the consent
+                if let participantInformation = consentManager?.loadParticipantInformation() {
+                    Section {
+                        NavigationLink {
+                            ParticipantInformationDocument(
+                                document: participantInformation,
+                                privacyNotice: consentManager?.loadPrivacyNotice()
+                            )
+                        } label: {
+                            DocumentLabel(metadata: participantInformation.metadata)
+                        }
+                    }
+                }
+                Section("Signed Forms") {
+                    ForEach(files, id: \.self) { file in
+                        ConsentFileRow(file: file, fileBeingFetched: $fileBeingFetched, presentedFile: $presentedFile)
+                            .disabled(fileBeingFetched != nil && fileBeingFetched != file)
+                    }
                 }
             }
         }
@@ -111,22 +128,53 @@ private struct ConsentFileRow: View {
     
     @ViewBuilder private var buttonLabel: some View {
         HStack {
-            VStack(alignment: .leading) {
-                if let version = formMetadata?.version {
-                    Text(version.description)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                if let title = formMetadata?.title {
-                    Text(title)
-                        .font(.headline)
-                }
-            }
+            DocumentLabel(metadata: formMetadata)
             Spacer()
             if let date = storageRefCustomMetadata["date"].flatMap({ try? Date($0, strategy: MyHeartCountsStandard.consentDateFormat) }) {
                 Text(date.formatted(date: .abbreviated, time: .shortened))
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+
+/// A document's version and title.
+private struct DocumentLabel: View {
+    let metadata: MarkdownDocument.Metadata?
+    
+    var body: some View {
+        VStack(alignment: .leading) {
+            if let version = metadata?.version {
+                Text(version.description)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let title = metadata?.title {
+                Text(title)
+                    .font(.headline)
+            }
+        }
+    }
+}
+
+
+/// The study's Participant Information Sheet, followed by its privacy notice, if it has one.
+private struct ParticipantInformationDocument: View {
+    let document: MarkdownDocument
+    let privacyNotice: MarkdownDocument?
+    
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                MarkdownView(document: document)
+                if let privacyNotice {
+                    MarkdownView(document: privacyNotice)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Participant Information Sheet")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

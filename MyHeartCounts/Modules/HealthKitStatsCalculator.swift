@@ -23,6 +23,10 @@ import Synchronization
 import UIKit
 
 
+/// Writes the `com.apple.HealthKit` source's contributions to the stats documents, from the HealthKit samples.
+///
+/// Samples the participant entered through a dashboard questionnaire are skipped (see ``HKObject/hasServerWrittenStats``):
+/// the server writes their stats entries, under its own source, from the questionnaire response.
 @Observable
 final class HealthKitStatsCalculator: ServiceModule, EnvironmentAccessible, @unchecked Sendable {
     private struct Run {
@@ -329,6 +333,10 @@ extension HealthKitStatsCalculator {
         static let bloodGlucoseHourly = Self("blood-glucose-hourly")
         static let workouts = Self("workouts")
         static let electrocardiograms = Self("electrocardiograms")
+        /// LDL cholesterol, in mg/dL. Only the server writes these, from questionnaire responses (and from what app versions up to 4.0.x uploaded).
+        static let ldlCholesterol = Self("ldl-cholesterol")
+        /// HbA1c, in NGSP percentage points. Only the server writes these, from questionnaire responses (and from what app versions up to 4.0.x uploaded).
+        static let hbA1c = Self("hba1c")
         
         let rawValue: String
     }
@@ -679,8 +687,11 @@ extension HealthKitStatsCalculator {
             )
             for try await result in results {
                 let samples = try await healthKit.query(input.sampleType, timeRange: .ever, predicate: month.samplesStartingInMonthPredicate)
-                let entries = samples.map { sample in
-                    StatsDocument.Quantity(
+                let entries = samples.compactMap { sample -> StatsDocument.Quantity? in
+                    guard !sample.hasServerWrittenStats else {
+                        return nil
+                    }
+                    return StatsDocument.Quantity(
                         date: sample.startDate,
                         unit: unit,
                         value: sample.quantity.doubleValue(for: unit)
@@ -846,7 +857,8 @@ extension HealthKitStatsCalculator {
             for try await result in results {
                 let samples = try await self.healthKit.query(.bloodPressure, timeRange: .ever, predicate: month.samplesStartingInMonthPredicate)
                 let entries = samples.compactMap { correlation -> StatsDocument.BloodPressure? in
-                    guard let systolic = correlation.objects(for: .bloodPressureSystolic).first,
+                    guard !correlation.hasServerWrittenStats,
+                          let systolic = correlation.objects(for: .bloodPressureSystolic).first,
                           let diastolic = correlation.objects(for: .bloodPressureDiastolic).first else {
                         return nil
                     }
@@ -894,7 +906,7 @@ extension HealthKitStatsCalculator {
             for try await result in results {
                 // Reread the full month so replacements and deletions never accumulate duplicate readings.
                 let samples = try await self.healthKit.query(.bloodGlucose, timeRange: .ever, predicate: month.samplesStartingInMonthPredicate)
-                let entries = Self.bloodGlucoseEntries(for: samples, monthStart: month.range.lowerBound)
+                let entries = Self.bloodGlucoseEntries(for: samples.filter { !$0.hasServerWrittenStats }, monthStart: month.range.lowerBound)
                 let hasDeletions = !result.deletedObjects.isEmpty
                 // The anchor is committed only once both documents are written; a failure in between rewrites both on the next run.
                 try await persistence.persistStatsUpdate(

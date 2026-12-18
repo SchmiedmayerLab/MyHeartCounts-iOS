@@ -15,6 +15,7 @@ import GroveOnboarding
 import GroveStudy
 import GroveStudyDefinition
 import GroveViews
+import MHCStudyDefinition
 import OSLog
 import SFSafeSymbols
 import SwiftUI
@@ -49,7 +50,10 @@ struct HealthKitPermissions: View {
         .sheet(isPresented: $isShowingLearnMoreText) {
             OnboardingLearnMore(
                 title: title,
-                learnMoreText: "HEALTHKIT_PERMISSIONS_DESCRIPTION"
+                learnMoreText: DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford).localized(
+                    stanford: "HEALTHKIT_PERMISSIONS_DESCRIPTION",
+                    imperial: "HEALTHKIT_PERMISSIONS_DESCRIPTION_IMPERIAL"
+                )
             )
         }
         .navigationBarBackButtonHidden(viewState != .idle)

@@ -41,12 +41,25 @@ struct UKPostcodeTextField: View {
         .validate(input: rawText, rules: [.ukPostcode])
         .receiveValidation(in: $validation)
         .onChange(of: validation) { _, validation in
-            if validation.allInputValid {
+            // Empty text clears the postcode. Grove reports it as valid only once the engine has run,
+            // so we don't wait for that, as for the NHS/CHI number.
+            if rawText.isEmpty || validation.allInputValid {
                 debounce {
                     value = UKPostcode.normalized(rawText) ?? ""
                 }
+            } else {
+                // The pending save reads the text when it runs, which would then be this invalid text.
+                debounce.cancel()
             }
         }
+        .onChange(of: value) { _, newValue in
+            // The value also changes from outside the field: the form loads the saved demographics when it appears,
+            // which can be after it created this field.
+            if (UKPostcode.normalized(rawText) ?? "") != newValue {
+                rawText = newValue
+            }
+        }
+        .accessibilityIdentifier("Demographics:Postcode")
     }
 
     init(value: Binding<String>) {

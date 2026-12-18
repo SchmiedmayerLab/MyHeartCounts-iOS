@@ -316,7 +316,7 @@ extension HealthUploadStagingMigrationTests {
                 maximumChunks: nil,
                 subject: subject,
                 stage: { url in
-                    let bundle = try Data(contentsOf: url).decompressed(using: Zstd.self)
+                    let bundle = try stagedPayload(named: url.lastPathComponent, contents: Data(contentsOf: url))
                     retractions += try packedRecords(in: bundle, kind: .retraction)
                 },
                 stageUnreadable: { url in

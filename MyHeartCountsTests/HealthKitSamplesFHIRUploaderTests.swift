@@ -13,6 +13,7 @@ import GroveHealthKit
 import GroveHealthKitFHIR
 import HealthKit
 @testable import MyHeartCounts
+import MyHeartCountsShared
 import Testing
 
 
@@ -59,7 +60,8 @@ struct HealthKitSamplesFHIRUploaderTests {
         #expect(try files.records.count == 1000)
     }
 
-    /// M4: the staged file is one Bundle of the batch's records, in sample order, named by their Provenances.
+    /// M4: the staged file is one archive of the batch's records, in sample order, named by their Provenances, whose batch
+    /// info sums up the batch.
     @Test
     func stagedFileIsOneBundleOfTheBatchsRecords() async throws {
         let samples = (0..<4).map(ExchangeHarness.steps)
@@ -74,9 +76,16 @@ struct HealthKitSamplesFHIRUploaderTests {
             HealthUploadBatch.filename(
                 typePrefix: SampleType.stepCount.id,
                 provenanceFullURLs: records.map(\.version.fullURL),
-                fileExtension: "json.zstd"
+                fileExtension: "zip"
             )
         ])
+        let batchInfo = try #require(files.batchInfos.first)
+        #expect(batchInfo.source == .healthKit)
+        #expect(batchInfo.sampleTypeId == SampleType.stepCount.id)
+        #expect(batchInfo.numRecords == samples.count)
+        #expect(batchInfo.numSamples == samples.count)
+        #expect(batchInfo.startDate == samples.map(\.startDate).min())
+        #expect(batchInfo.endDate == samples.map(\.endDate).max())
     }
 
     /// M7: a batch whose file could not be staged fails, so the session keeps it, and its redelivery states the same source

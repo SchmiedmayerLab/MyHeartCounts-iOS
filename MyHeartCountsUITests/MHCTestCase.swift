@@ -194,7 +194,17 @@ class MHCTestCase: XCTestCase, @unchecked Sendable {
             }
         case .yes:
             app.confirmNotificationAuthorization()
-            app.handleHealthKitAuthorization(timeout: 10) // Idea: maybe adjust this based on local vs CI?
+            // The test environment asks for Health access once it has logged in and is about to enroll, and brings up the
+            // tab bar only once it is done, i.e. after the request was answered. On a cold launch, such as a shard's first
+            // test on its newly created simulator, the sheet can come more than 10 seconds after the notification alert,
+            // so if it isn't there by then, keep waiting for it while the setup is still running.
+            let healthSheet = app.navigationBars["Health Access"]
+            if !healthSheet.waitForExistence(timeout: 10) {
+                waitUntil(timeout: 60) { healthSheet.exists || app.tabBars.element.exists }
+            }
+            if healthSheet.exists {
+                app.handleHealthKitAuthorization(timeout: 10)
+            }
             if MHCTestCase.enableHealthRecords {
                 handleHealthRecordsAuthorization(
                     healthRecordTypes: HealthRecordType.allCases,

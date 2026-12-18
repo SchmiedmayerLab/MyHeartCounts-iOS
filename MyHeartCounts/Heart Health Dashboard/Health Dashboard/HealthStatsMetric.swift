@@ -14,7 +14,8 @@ import HealthKit
 
 
 /// A metric for which the server-side stats documents exist (at `users/{uid}/stats/{metricId}/months/{yyyy-MM}`),
-/// and which maps onto a HealthKit quantity sample type used by the dashboard or participation statistics.
+/// and which maps onto a quantity sample type used by the dashboard or participation statistics: a HealthKit type, or
+/// one of MHC's custom types (LDL cholesterol and HbA1c, which only the server writes).
 ///
 /// See `docs/StatsQueries.md` and `docs/ParticipationStats.md` for the query API and participation metrics;
 /// the write side lives in ``HealthKitStatsCalculator``.
@@ -35,25 +36,48 @@ struct HealthStatsMetric: Hashable, Sendable {
     ///
     /// Not in ``all``: it covers only some of the blood glucose sample type's readings.
     static let bloodGlucoseHourly = Self(id: .bloodGlucoseHourly, sampleType: .bloodGlucose)
+    /// LDL cholesterol, in mg/dL.
+    static let ldlCholesterol = Self(id: .ldlCholesterol, sampleType: .custom(.bloodLipids))
+    /// HbA1c, in NGSP percentage points (see ``CustomQuantitySampleType/hbA1c``).
+    static let hbA1c = Self(id: .hbA1c, sampleType: .custom(.hbA1c))
     
+    /// The metrics of HealthKit quantity types.
     static let all: [Self] = [
         .steps, .exerciseTime, .activeEnergy, .walkingRunningDistance, .flightsClimbed,
         .heartRate, .restingHeartRate, .weight, .height, .bmi
     ]
     
+    /// The metrics of MHC's custom quantity types.
+    static let allCustom: [Self] = [.ldlCholesterol, .hbA1c]
+    
     /// The metric's well-known identifier, as used in the stats document paths and the documents' `metric` field.
     let id: HealthKitStatsCalculator.MetricID
     /// The quantity sample type this metric corresponds to.
-    let sampleType: SampleType<HKQuantitySample>
+    let sampleType: MHCQuantitySampleType
     
     private init(id: HealthKitStatsCalculator.MetricID, sampleType: SampleType<HKQuantitySample>) {
+        self.init(id: id, sampleType: .healthKit(sampleType))
+    }
+    
+    private init(id: HealthKitStatsCalculator.MetricID, sampleType: MHCQuantitySampleType) {
         self.id = id
         self.sampleType = sampleType
     }
     
-    /// The metric corresponding to a quantity sample type, if one exists.
+    /// The metric corresponding to a HealthKit quantity sample type, if one exists.
     init?(_ sampleType: SampleType<HKQuantitySample>) {
-        if let metric = Self.all.first(where: { $0.sampleType.id == sampleType.id }) {
+        if let metric = Self.all.first(where: { $0.sampleType == .healthKit(sampleType) }) {
+            self = metric
+        } else {
+            return nil
+        }
+    }
+    
+    /// The metric corresponding to one of MHC's custom quantity sample types, if one exists.
+    ///
+    /// The other custom types' values (diet, mental wellbeing, and nicotine exposure scores) are in `HealthObservations_*` documents.
+    init?(_ sampleType: CustomQuantitySampleType) {
+        if let metric = Self.allCustom.first(where: { $0.sampleType == .custom(sampleType) }) {
             self = metric
         } else {
             return nil

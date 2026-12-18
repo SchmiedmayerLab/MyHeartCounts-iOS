@@ -11,6 +11,7 @@ import GroveFHIRContract
 import GroveFoundation
 import HealthKit
 @testable import MyHeartCounts
+import MyHeartCountsShared
 import Synchronization
 import Testing
 
@@ -27,13 +28,18 @@ struct HealthUploadBatchStagingTests {
         return try samples.map { try #require(delivery.records[$0.uuid]) }
     }
 
+    /// `records`, without the time spans of their samples.
+    private static func archived(_ records: [ExchangeRecord]) -> [HealthUploadBatch.ArchivedRecord] {
+        records.map { HealthUploadBatch.ArchivedRecord(record: $0, timeRange: nil) }
+    }
+
     /// A batch has no size limit, so each pass's Bundles are staged, and released, before the next pass packs.
     @Test
     func aBatchStagesEachPassBeforeItPacksTheNext() async throws {
         let steps = Mutex<[String]>([])
 
-        try await HealthUploadBatch.stage(
-            try await Self.records(count: 5),
+        try await HealthUploadBatch.stageArchives(
+            Self.archived(try await Self.records(count: 5)),
             sampleType: Self.stepCount,
             packedAt: ExchangeHarness.start,
             recordsPerPass: 2,
@@ -61,8 +67,8 @@ struct HealthUploadBatchStagingTests {
         let files = StagedUploadFiles()
         let unreadable = StagedUploadFiles()
 
-        try await HealthUploadBatch.stage(
-            records,
+        try await HealthUploadBatch.stageArchives(
+            Self.archived(records),
             sampleType: Self.stepCount,
             packedAt: ExchangeHarness.start,
             makeBundle: HealthUploadBatch.failingBundles(alone: [doomed.version.fullURL]),
@@ -88,8 +94,8 @@ struct HealthUploadBatchStagingTests {
         let files = StagedUploadFiles()
 
         await #expect(throws: HealthUploadBatch.PackingError.self) {
-            try await HealthUploadBatch.stage(
-                records,
+            try await HealthUploadBatch.stageArchives(
+                Self.archived(records),
                 sampleType: Self.stepCount,
                 packedAt: ExchangeHarness.start,
                 stage: { try files.stage($0) },
@@ -130,6 +136,32 @@ struct HealthUploadBatchStagingTests {
         #expect(later.names != first.names)
         #expect(try later.records.map(\.sourceRecord) == first.records.map(\.sourceRecord))
         #expect(Set(try later.records.map(\.version)).isDisjoint(with: try first.records.map(\.version)))
+    }
+
+    /// A `.firebaseStorage` upload leaves as an archive whose batch info sums up its records: their sample type, their count
+    /// and the span their samples cover.
+    @Test
+    func directUploadArchiveSumsUpItsSamples() async throws {
+        let staging = try await HealthUploadStaging.resolvedForTesting()
+        let samples = (0..<3).map(ExchangeHarness.steps)
+        let files = StagedUploadFiles()
+
+        try await MyHeartCountsStandard.uploadHealthObservations(
+            samples,
+            accountDataGeneration: LocalPreferencesStore.standard[.accountDataGeneration],
+            uploadStrategy: .firebaseStorage,
+            through: .testing(staging: staging, files: files)
+        )
+
+        #expect(files.names.allSatisfy { $0.hasSuffix(".zip") })
+        let batchInfo = try #require(files.batchInfos.first)
+        #expect(files.batchInfos.count == 1)
+        #expect(batchInfo.source == .healthKit)
+        #expect(batchInfo.sampleTypeId == Self.stepCount)
+        #expect(batchInfo.numRecords == samples.count)
+        #expect(batchInfo.numSamples == samples.count)
+        #expect(batchInfo.startDate == samples.map(\.startDate).min())
+        #expect(batchInfo.endDate == samples.map(\.endDate).max())
     }
 
     /// File names follow from content, so two writers of the same bytes must not share a file: the one finishing first would

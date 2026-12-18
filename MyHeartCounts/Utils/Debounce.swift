@@ -51,6 +51,11 @@ struct Debounce: DynamicProperty {
         }
     }
     
+    /// Cancels the debounce scheduled without an explicit `id`.
+    func cancel() {
+        cancel(id: DefaultIdentifier())
+    }
+
     /// Cancels the explicitly-identified debounce scheduled for the specified `id`.
     func cancel(id: some Hashable) {
         let id = AnyHashable(id)

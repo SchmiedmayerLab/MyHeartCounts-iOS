@@ -95,7 +95,7 @@ The StudyBundle, consisting of a StudyDefinition and resources referenced by the
     - the `HealthUploadStaging` module acts as a local persistence layer for buffering new/deleted HealthKit samples before they are persisted to the backend
     - the module obtains new samples and deletions from the MyHeartCountsStandard, and persists them into a small on-device SQLite database
     - buffering allows new deletion records that match existing samples currently in the pendingUpload state to be locally reconciled against the sample, allowing both the sample and the deletion record to be elided
-    - the companion `HealthUploadStagingUploader` module enforces a 3-day retention period: samples that have been in the local database longer than that are drained, batched into compressed JSON files, and handed to `ManagedFileUpload` (at launch, and via the stagedHealthSamplesUpload background task)
+    - the companion `HealthUploadStagingUploader` module enforces a 3-day retention period: samples that have been in the local database longer than that are drained, packed into FHIR Bundles, written as `UploadBatchArchive` zip files, and handed to `ManagedFileUpload` (at launch, and via the stagedHealthSamplesUpload background task)
 - File Upload:
     - the `ManagedFileUpload` module implements generic file upload support
     - other parts of the app can submit files they wish to upload to a persistent local queue managed by the module (a SwiftData database tracking the pending uploads + a staging directory holding the files)
@@ -127,12 +127,23 @@ The StudyBundle, consisting of a StudyDefinition and resources referenced by the
 - Pull Requests:
     - PRs created for this repository must follow the organization's [shared pull request template](https://github.com/SchmiedmayerLab/.github/blob/main/.github/pull_request_template.md).
     - Read the current template before drafting the PR description. Preserve its section headings and checklist, and replace the instructional placeholders with content relevant to the change.
+- Changelog:
+    - `CHANGELOG.md` lists the app's notable changes, with one section per App Store release (newest first); changes that haven't been released yet are in the `## Next` section at the top
+    - every PR that makes a change participants, testers or the study team would notice (a feature, a behavior change, a fix, a change to the collected or uploaded data) adds one bullet per change to `## Next`, at the end of the list; PRs that only touch CI, tests or docs add nothing
+    - each entry is one line: a short, plain sentence written for testers, with no PR numbers, code identifiers or nested bullets (the PR description's Release Notes section stays the detailed version for reviewers)
+    - TestFlight deployments use the `Next` entries added since the last successful deployment to the same environment as the build's "What to Test" text (`fastlane/changelog.rb`); entries never get moved by CI
+    - for an App Store release, a PR renames `## Next` to `## <version> (<release date>)` and adds a new, empty `## Next` above it
 - MHC uses SwiftLint to enforce code style rules
     - during development, the SwiftLint checks don't need to always perfectly pass; it is ok for warnings to exist in code that is actively being worked on
     - SwiftLint warnings/errors are required to be fully resolved when code is actually about to be merged into the main branch
 - Prefer the Observation framework (`@Observable`, etc) over legacy Combine-based `@ObservedObject`, `ObservableObject`, etc
 - `Swift::Task` is valid Swift, as of Swift 6.3. It is a *module selector*; it allows referring to a symbol by explicitly specifying its parent module; it is typically used to resolve ambiguous lookups.
 - Read the app's deployment target from the xcodeproj file and take that constraint into account when dealing with availability-limited code. (Currently: iOS 18.0 / watchOS 11.0.)
+- Asset catalog images:
+    - images that aren't mission-critical, such as the Kitten Mode critter photos, use lossy compression: `"compression-type": "lossy"` under `properties` in the imageset's `Contents.json`
+    - this applies to every new critter imageset as well
+    - images whose exact look matters (app icon, logos, UI imagery) stay lossless
+    - ship photos at the size they are displayed at (at most the screen width at 3x), not at camera resolution
 
 
 NO YAPPING!!!!!!!

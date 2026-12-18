@@ -167,7 +167,7 @@ struct HealthKitBatchExportTests {
         #expect(name == HealthUploadBatch.filename(
             typePrefix: SampleType.stepCount.id,
             provenanceFullURLs: records.map(\.version.fullURL),
-            fileExtension: "json.zstd"
+            fileExtension: "zip"
         ))
         for sample in samples {
             #expect(!name.localizedCaseInsensitiveContains(sample.uuid.uuidString))

@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import MHCStudyDefinition
 import MyHeartCountsShared
 import XCTest
 import XCTestExtensions
@@ -129,5 +130,65 @@ final class PromptedActionsTests: MHCTestCase, @unchecked Sendable {
         
         try launchApp(resetExistingData: false)
         XCTAssert(digestButton.waitForNonExistence(timeout: 5))
+    }
+
+
+    /// The postcode and NHS number of an Imperial participant are saved, and shown again when the participant reopens the demographics.
+    ///
+    /// Both fields used to save their text only if the debounced validation result was already in when the text last changed.
+    /// Text typed in one go, pasted, or filled in via AutoFill therefore never got saved.
+    func testUKPostcodeAndNHSNumberAreSaved() throws {
+        let credentials: SetupTestEnvironmentConfig.Credentials = .random()
+        let form = app.collectionViews["DemographicsForm"]
+        let postcodeField = form.textFields["Demographics:Postcode"]
+        let nhsNumberField = form.textFields["Demographics:NHSNumber"]
+        func launchAppAndOpenDemographics(resetExistingData: Bool) throws {
+            try launchAppAndEnrollIntoStudy(
+                studyVariant: .imperial,
+                testEnvironmentConfig: .init(resetExistingData: resetExistingData, loginAndEnroll: .enable(credentials)),
+                skipGoingToHomeTab: launchCounter > 0,
+                promptedActionsFilter: .only([.completeDemographics]),
+                extraLaunchOptions: [
+                    LaunchOptionValue(false, for: .supplyDemographicsWhenCreatingTestAccount)
+                ]
+            )
+            goToTab(.home)
+            let digestButton = app.buttons["PromptedActionsDigest"]
+            XCTAssert(digestButton.waitForExistence(timeout: 5))
+            digestButton.tap()
+            let demographicsRow = app.otherElements["PromptedActionsDigestSheet"]
+                .otherElements["PromptedActionRow:\(PromptedActionID.completeDemographics.value)"]
+            XCTAssert(demographicsRow.waitForExistence(timeout: 2))
+            demographicsRow.buttons["Complete Demographics"].tap()
+            XCTAssert(app.navigationBars["Demographics"].waitForExistence(timeout: 2))
+        }
+        func scrollToField(_ field: XCUIElement) {
+            for _ in 0..<5 where !field.isHittable {
+                form.swipeUp()
+            }
+            XCTAssert(field.isHittable)
+        }
+
+        try launchAppAndOpenDemographics(resetExistingData: true)
+        scrollToField(postcodeField)
+        postcodeField.tap()
+        postcodeField.typeText("sw1a1aa")
+        // the keyboard covers the NHS number field, and the form doesn't scroll it into view while the keyboard is up
+        let hideKeyboardButton = app.buttons["Hide Keyboard"]
+        XCTAssert(hideKeyboardButton.waitForExistence(timeout: 2))
+        hideKeyboardButton.tap()
+        XCTAssert(app.keyboards.element.waitForNonExistence(timeout: 2))
+        scrollToField(nhsNumberField)
+        nhsNumberField.tap()
+        nhsNumberField.typeText("9434765919")
+        sleep(for: .seconds(2)) // give it time to sync to the server
+        app.terminate()
+        sleep(for: .seconds(0.5))
+
+        try launchAppAndOpenDemographics(resetExistingData: false)
+        scrollToField(postcodeField)
+        XCTAssertEqual(postcodeField.value as? String, "SW1A 1AA")
+        scrollToField(nhsNumberField)
+        XCTAssertEqual(nhsNumberField.value as? String, "9434765919")
     }
 }
