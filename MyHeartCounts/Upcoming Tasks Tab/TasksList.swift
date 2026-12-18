@@ -222,7 +222,7 @@ extension TasksList {
     ) {
         let completeEvent = {
             // the task might have been completed elsewhere while it was being performed, e.g. an ECG task by `ECGTaskCompletion`.
-            guard !scheduler.hasCompleted(event) else {
+            guard scheduler.isStillOpen(event) else {
                 return
             }
             do {
@@ -296,13 +296,15 @@ extension TasksList {
 
 
 extension Scheduler {
-    /// Whether an event has been completed, including through another `Event` value for the same occurrence.
+    /// Whether an event's occurrence still exists, and hasn't been completed yet.
     ///
-    /// An `Event` value doesn't learn about a completion through another `Event` value; completing it again would add a second outcome.
-    func hasCompleted(_ event: Event) -> Bool {
+    /// An `Event` value doesn't learn about changes made through another `Event` value: its occurrence might have been completed since,
+    /// or replaced by a new version of its task (e.g., completing a study task can schedule the task's next occurrence as a new version).
+    /// Completing such an `Event` value would add an outcome for an occurrence that is already done, or no longer exists.
+    func isStillOpen(_ event: Event) -> Bool {
         let range = event.occurrence.start..<event.occurrence.start.addingTimeInterval(1)
         let events = (try? queryEvents(forTaskWithId: event.task.id, in: range)) ?? []
-        return events.contains { $0.id == event.id && $0.isCompleted }
+        return events.contains { $0.id == event.id && !$0.isCompleted }
     }
 }
 

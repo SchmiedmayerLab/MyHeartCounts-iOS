@@ -100,7 +100,7 @@ struct PerformTask: DynamicProperty {
             }
             do {
                 if let context {
-                    if !scheduler.hasCompleted(context) {
+                    if scheduler.isStillOpen(context) {
                         try context.complete()
                     }
                 } else {
