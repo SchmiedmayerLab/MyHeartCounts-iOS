@@ -116,7 +116,9 @@ extension MyHeartCountsStandard {
 
     enum HealthObservationUploadStrategy {
         case queueLocally
-        @available(*, deprecated, message: "Will be removed in a future update!")
+        /// Directly writes the observation to firestore, as a document
+        ///
+        /// - Note: Should be used sparingly; the default upload path should be ``queueLocally`` or ``firebaseStorage``.
         case directFirestore
         case firebaseStorage
         /// Clinical records: exported with the files HealthKit stores with them, and uploaded as

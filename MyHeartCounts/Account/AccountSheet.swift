@@ -351,7 +351,7 @@ extension AccountSheet {
         @Environment(Account.self)
         private var account
         
-        private let keyPath: WritableKeyPath<AccountDetails, Bool?> & Sendable // swiftlint:disable:this discouraged_optional_boolean
+        private let keyPath: any WritableKeyPath<AccountDetails, Bool?> & Sendable // swiftlint:disable:this discouraged_optional_boolean
         private let title: LocalizedStringResource
         private let subtitle: LocalizedStringResource
         
@@ -392,7 +392,7 @@ extension AccountSheet {
         }
         
         init(
-            _ keyPath: WritableKeyPath<AccountDetails, Bool?> & Sendable, // swiftlint:disable:this discouraged_optional_boolean
+            _ keyPath: any WritableKeyPath<AccountDetails, Bool?> & Sendable, // swiftlint:disable:this discouraged_optional_boolean
             title: LocalizedStringResource,
             subtitle: LocalizedStringResource
         ) {
