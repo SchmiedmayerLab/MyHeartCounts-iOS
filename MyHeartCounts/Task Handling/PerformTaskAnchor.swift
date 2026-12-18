@@ -94,6 +94,7 @@ struct PerformTask: DynamicProperty {
     
     /// Initiates a task action, and attempts to complete a corresponding `Event` in response.
     func callAsFunction(_ action: Task.Action, context: Event? = nil) {
+        let startDate = Date.now
         Swift::Task {
             guard await self(action) else {
                 return
@@ -104,7 +105,7 @@ struct PerformTask: DynamicProperty {
                         try context.complete()
                     }
                 } else {
-                    try reportCompletion(of: action)
+                    try reportCompletion(of: action, startedAt: startDate)
                 }
             } catch {
                 logger.error("Event completion failed: \(error)")
@@ -114,7 +115,11 @@ struct PerformTask: DynamicProperty {
     
     
     /// Attempts to find a `Task.Action`'s corresponding `Event`, and marks it as complete if possible.
-    func reportCompletion(of action: Task.Action) throws {
+    ///
+    /// - parameter startDate: When the participant started performing the action, if known. ECG tasks that were only created since then
+    ///     are ignored: when ``ECGTaskCompletion`` completes a due ECG task for the newly recorded ECG, that schedules the next ECG task,
+    ///     which mustn't be completed by the same ECG.
+    func reportCompletion(of action: Task.Action, startedAt startDate: Date? = nil) throws {
         // see if we can find a scheduled event with the same action, and mark it as complete if possible.
         let eventQueryTimeRange: Range<Date> = {
             let start = cal.startOfDay(for: .now)
@@ -126,11 +131,8 @@ struct PerformTask: DynamicProperty {
         let candidateEvents = try scheduler.queryEvents(for: eventQueryTimeRange).lazy.filter { !$0.isCompleted }
         let event: Event? = switch action {
         case .ecg:
-            // only ECG tasks that are already due, like `ECGTaskCompletion` does. Otherwise, after `ECGTaskCompletion`
-            // completed the due task for a newly recorded ECG, this would also complete the follow-up task that it caused to be scheduled.
             candidateEvents.first { event in
-                event.task.category == .customActiveTask(.ecg)
-                    && ECGTaskCompletion.ecg(recordedAt: .now, completesTaskDueAt: event.occurrence.start, calendar: cal)
+                event.task.category == .customActiveTask(.ecg) && startDate.map { event.task.effectiveFrom < $0 } ?? true
             }
         case .timedWalkTest(let test):
             candidateEvents.first { event in
