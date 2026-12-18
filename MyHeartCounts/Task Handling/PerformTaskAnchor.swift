@@ -100,7 +100,9 @@ struct PerformTask: DynamicProperty {
             }
             do {
                 if let context {
-                    try context.complete()
+                    if !scheduler.hasCompleted(context) {
+                        try context.complete()
+                    }
                 } else {
                     try reportCompletion(of: action)
                 }
@@ -124,8 +126,11 @@ struct PerformTask: DynamicProperty {
         let candidateEvents = try scheduler.queryEvents(for: eventQueryTimeRange).lazy.filter { !$0.isCompleted }
         let event: Event? = switch action {
         case .ecg:
+            // only ECG tasks that are already due, like `ECGTaskCompletion` does. Otherwise, after `ECGTaskCompletion`
+            // completed the due task for a newly recorded ECG, this would also complete the follow-up task that it caused to be scheduled.
             candidateEvents.first { event in
                 event.task.category == .customActiveTask(.ecg)
+                    && ECGTaskCompletion.ecg(recordedAt: .now, completesTaskDueAt: event.occurrence.start, calendar: cal)
             }
         case .timedWalkTest(let test):
             candidateEvents.first { event in

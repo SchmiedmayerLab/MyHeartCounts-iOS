@@ -88,6 +88,7 @@ struct TasksList: View {
     
     @Environment(\.calendar) private var cal
     @Environment(StudyManager.self) private var studyManager
+    @Environment(Scheduler.self) private var scheduler
     @PerformTask private var performTask
     
     private let mode: Mode
@@ -220,6 +221,10 @@ extension TasksList {
         shouldComplete: Bool
     ) {
         let completeEvent = {
+            // the task might have been completed elsewhere while it was being performed, e.g. an ECG task by `ECGTaskCompletion`.
+            guard !scheduler.hasCompleted(event) else {
+                return
+            }
             do {
                 try event.complete()
             } catch {
@@ -286,6 +291,18 @@ extension TasksList {
                 logger.warning("Unhandled custom active task: \(component.activeTask.identifier)")
             }
         }
+    }
+}
+
+
+extension Scheduler {
+    /// Whether an event has been completed, including through another `Event` value for the same occurrence.
+    ///
+    /// An `Event` value doesn't learn about a completion through another `Event` value; completing it again would add a second outcome.
+    func hasCompleted(_ event: Event) -> Bool {
+        let range = event.occurrence.start..<event.occurrence.start.addingTimeInterval(1)
+        let events = (try? queryEvents(forTaskWithId: event.task.id, in: range)) ?? []
+        return events.contains { $0.id == event.id && $0.isCompleted }
     }
 }
 
