@@ -63,6 +63,9 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - SensorKit: the app now continues an interrupted SensorKit upload the next time it's launched, also on battery, instead of skipping it for up to a day. In Low Power Mode, it still waits.
 - The app now does less work while it launches, and leaves some of it until it's actually opened. Launches in the background, e.g. for new Health data, get to their work sooner.
 - Walk and run tests: participants whose Par-Q+ answers don't clear them for physical activity are no longer offered the 12-Minute Run Test, and have to confirm before they start the Six-Minute Walk Test.
+- Stats and achievements now have their own Stats tab, which replaces the medal buttons on the Home and Heart Health tabs. Its info button now opens a small sheet at the bottom of the screen.
+- Stats tab: the Engagement tiles can now be tapped. They list the open and completed tasks, surveys or articles, or start an ECG or a walk / run test. Tiles for things not done yet say what to do instead of showing "0" or "—". All walk / run tests now count, not only the scheduled ones, and so do the surveys answered on the Heart Health dashboard. The counts now survive reinstalling the app.
+- ECG tasks are now completed automatically once an ECG is recorded, also without opening the task in the app, and when the ECG only reaches the phone later. Without a paired Apple Watch, ECG tasks are skipped automatically, and they come back once a Watch is paired. Participants who can't record an ECG for another reason can skip the task with "I Can't Record ECGs" in its menu. Skipped tasks don't count in the participation stats. "Mark as Complete" is only offered in debug mode.
 
 
 ## 4.0.7 (2026-08-08)

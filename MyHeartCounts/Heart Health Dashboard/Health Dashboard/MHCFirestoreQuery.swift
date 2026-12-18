@@ -61,6 +61,11 @@ struct MHCFirestoreQuery<Element: Sendable>: DynamicProperty {
         return impl.elements
     }
     
+    /// The query's controller, e.g. to tell an empty result apart from one that hasn't loaded yet.
+    var projectedValue: MHCFirestoreQueryController<Element> {
+        impl
+    }
+    
     init(
         _: Element.Type = Element.self,
         collection: Collection,
