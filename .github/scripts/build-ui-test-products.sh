@@ -13,7 +13,7 @@ set -euo pipefail
 : "${UI_TEST_PRODUCTS_PATH:?UI_TEST_PRODUCTS_PATH must be set}"
 
 TEST_PLAN_PATH='MyHeartCountsUITests/MyHeartCounts UI Tests.xctestplan'
-MAX_ATTEMPTS=5
+MAX_ATTEMPTS=10
 
 # Xcode 27.2 writes a random subset of the statically linked Swift package targets into the .xctestrun's
 # CodeCoverageBuildableInfos, even when nothing changed between two builds. A coverage target that is missing from that
