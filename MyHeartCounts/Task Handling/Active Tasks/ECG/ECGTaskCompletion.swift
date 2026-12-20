@@ -41,6 +41,10 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
     /// Whether the app hides ECG tasks and doesn't offer to take an ECG, since the participant has no Apple Watch paired.
     ///
     /// `false` as long as the app doesn't know whether there is one.
+    ///
+    /// - Note: A hidden task's reminder is still sent, since GroveScheduler has no way to leave a task's reminders out. (Emptying the reminder's
+    ///     content doesn't work: iOS rejects notifications without content, and the scheduler then stops scheduling the other reminders.)
+    ///     That's one reminder at most, since the next ECG task is only scheduled once this one is completed.
     var hidesECGTasks: Bool {
         watchConnection.pairingState == .notPaired
     }
@@ -63,7 +67,6 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
                 await self?.checkForMissedECGs()
             }
         }
-        observePairingState()
     }
     
     /// Whether an event is an ECG task that the app currently hides. ECG tasks that were already completed aren't hidden.
@@ -111,26 +114,6 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
             handleNewECGs(recordedAt: latest.map(\.startDate))
         } catch {
             logger.error("Unable to look for missed ECGs: \(error)")
-        }
-    }
-    
-    /// Reschedules the reminders whenever ECG tasks become hidden or visible, since hidden ECG tasks have silent reminders
-    /// (see ``MyHeartCountsStandard/notificationContent(for:content:)``).
-    private func observePairingState() {
-        let wereHidden = hidesECGTasks
-        withObservationTracking {
-            _ = hidesECGTasks
-        } onChange: { [weak self] in
-            // called before the new value is set; the task runs after that.
-            Swift::Task { @MainActor in
-                guard let self else {
-                    return
-                }
-                if hidesECGTasks != wereHidden, studyManager?.studyEnrollments.isEmpty == false {
-                    scheduler.manuallyScheduleNotificationRefresh()
-                }
-                observePairingState()
-            }
         }
     }
     

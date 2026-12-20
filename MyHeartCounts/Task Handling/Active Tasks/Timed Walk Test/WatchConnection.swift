@@ -85,8 +85,8 @@ extension WatchWorkoutKind {
 
 
 extension WatchConnection {
-    /// The most recent ``pairingState``, for code that can't access the module.
-    nonisolated static var lastKnownPairingState: PairingState {
+    /// The ``pairingState`` to start out with, until WatchConnectivity tells the app the current one.
+    private static var lastKnownPairingState: PairingState {
         FeatureFlags.simulateNoPairedAppleWatch ? .notPaired : LocalPreferencesStore.standard[.lastKnownWatchPairingState]
     }
     

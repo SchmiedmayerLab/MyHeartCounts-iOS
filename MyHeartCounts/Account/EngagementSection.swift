@@ -19,6 +19,7 @@ import SwiftUI
 /// Shows how often the participant did each kind of study activity.
 ///
 /// Every tile is a button that leads to its activity. A tile whose activity the participant hasn't done yet prompts them to do it.
+/// The only exception is the ECG tile of a participant who has ECGs, but no Apple Watch anymore: it only shows their number.
 struct EngagementSection: View {
     /// What tapping a tile opens in a sheet.
     enum Destination: Identifiable {
@@ -72,16 +73,16 @@ struct EngagementSection: View {
     }
     
     private var ecgTile: some View {
-        EngagementTile(
+        let takeECG: @MainActor () -> Void = { performTask(.ecg) }
+        return EngagementTile(
             title: "ECGs Recorded",
             symbol: .waveformPathEcgRectangle,
             accentColor: .red,
             count: stats?.recordedECGs?.count,
             latest: stats?.recordedECGs?.map(\.date).max(),
-            prompt: "Take ECG"
-        ) {
-            performTask(.ecg)
-        }
+            prompt: "Take ECG",
+            action: ecgTaskCompletion.hidesECGTasks ? nil : takeECG
+        )
         .accessibilityIdentifier("MHC:EngagementTile:ECGs")
     }
     
@@ -218,24 +219,34 @@ private struct EngagementTile: View {
     let latest: Date?
     /// The prompt shown instead of the count, if the participant hasn't done the activity yet.
     let prompt: LocalizedStringResource
-    let action: @MainActor () -> Void
+    /// What tapping the tile does. `nil` if the participant can't do the activity at the moment.
+    let action: (@MainActor () -> Void)?
     
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                header
-                if count == 0 { // swiftlint:disable:this empty_count
-                    promptContent
-                } else {
-                    countContent
-                }
+        if let action {
+            Button(action: action) {
+                content
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .dashboardTileBackground(cornerRadius: 14)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+        } else {
+            content
+                .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+    }
+    
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header
+            if count == 0 { // swiftlint:disable:this empty_count
+                promptContent
+            } else {
+                countContent
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .dashboardTileBackground(cornerRadius: 14)
+        .contentShape(Rectangle())
     }
     
     private var header: some View {
@@ -251,10 +262,12 @@ private struct EngagementTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer()
-            Image(systemSymbol: .chevronRight)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            if action != nil {
+                Image(systemSymbol: .chevronRight)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
         }
     }
     
