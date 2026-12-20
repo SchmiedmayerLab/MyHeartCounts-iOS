@@ -32,6 +32,8 @@ struct EngagementSection: View {
     
     @Environment(AchievementsManager.self)
     private var achievementsManager
+    @Environment(ECGTaskCompletion.self)
+    private var ecgTaskCompletion
     
     @CompletedEventsQuery private var completedEvents: [Event]
     @MHCFirestoreQuery(fetching: TimedWalkingTestResult.self, timeRange: .ever)
@@ -52,7 +54,9 @@ struct EngagementSection: View {
                     articlesTile(completedEvents)
                 }
                 tileRow {
-                    ecgTile
+                    if showsECGTile {
+                        ecgTile
+                    }
                     timedWalkTestsTile
                 }
                 streakTiles
@@ -60,6 +64,11 @@ struct EngagementSection: View {
             .listRowInsets(.zero)
             .listRowBackground(Color.clear)
         }
+    }
+    
+    /// Without an Apple Watch, the tile would only prompt the participant to do something they can't. ECGs they already have still count.
+    private var showsECGTile: Bool {
+        !ecgTaskCompletion.hidesECGTasks || stats?.recordedECGs?.isEmpty == false
     }
     
     private var ecgTile: some View {

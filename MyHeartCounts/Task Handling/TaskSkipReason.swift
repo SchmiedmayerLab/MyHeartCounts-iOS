@@ -12,8 +12,6 @@ import GroveScheduler
 
 /// Why a task was completed without the participant doing it.
 enum TaskSkipReason: String, Codable, Sendable {
-    /// The participant has no Apple Watch paired, so they can't record an ECG.
-    case noPairedAppleWatch
     /// The participant said they can't record an ECG, e.g. since their Apple Watch doesn't support it.
     case cannotRecordECGs
 }

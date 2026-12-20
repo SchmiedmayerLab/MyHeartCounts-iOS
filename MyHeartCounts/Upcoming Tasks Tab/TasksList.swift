@@ -89,6 +89,7 @@ struct TasksList: View {
     @Environment(\.calendar) private var cal
     @Environment(StudyManager.self) private var studyManager
     @Environment(Scheduler.self) private var scheduler
+    @Environment(ECGTaskCompletion.self) private var ecgTaskCompletion
     @PerformTask private var performTask
     
     private let mode: Mode
@@ -191,7 +192,7 @@ struct TasksList: View {
     }
     
     private func makeList(for events: [Event], showFallbackTasks: Bool) -> some View {
-        let events = events.filter { eventFilter?($0) ?? true }
+        let events = events.filter { !ecgTaskCompletion.isHidden($0) && eventFilter?($0) ?? true }
         return Impl(
             events: events,
             showFallbackTasks: showFallbackTasks || (events.isEmpty && eventFilter == nil),
