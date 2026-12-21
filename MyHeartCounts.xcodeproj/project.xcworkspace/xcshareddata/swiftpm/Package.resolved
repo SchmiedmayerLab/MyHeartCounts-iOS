@@ -96,8 +96,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SchmiedmayerLab/Grove.git",
       "state" : {
-        "revision" : "d0eb384368f15fef8aaa88d32842475dbd8a5aa2",
-        "version" : "0.3.0-beta.20"
+        "revision" : "855f9d87a90eb0691df265ded39f08422a2f6376"
       }
     },
     {
@@ -436,10 +435,10 @@
     {
       "identity" : "zstd",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/SchmiedmayerLab/zstd.git",
+      "location" : "https://github.com/meta/zstd.git",
       "state" : {
-        "revision" : "ae9f20ca2716f2605822ca375995b7d876389b64",
-        "version" : "1.5.8-beta.1"
+        "revision" : "916e8e70b33317d469a41ee837e47317807815c8",
+        "version" : "1.6.0"
       }
     }
   ],

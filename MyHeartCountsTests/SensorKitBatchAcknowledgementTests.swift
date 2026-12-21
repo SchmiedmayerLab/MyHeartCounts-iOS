@@ -191,7 +191,7 @@ struct SensorKitBatchAcknowledgementTests {
         #expect(facts.timeZone.identifier == "Pacific/Kiritimati")
         #expect(facts.conversionInstant == nextInstant)
         #expect(facts.conversionFacts == nextFacts)
-        #expect(facts.devices == .testing())
+        #expect(try facts.devices == .testing())
 
         let later = try persisted.publication(uploads: uploads, at: nextInstant.addingTimeInterval(3_600), device: UpdatedSensorKitDevice())
         #expect(try await later.batchFacts(currentTimeZone: .gmt) == facts)

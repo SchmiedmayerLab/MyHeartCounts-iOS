@@ -81,13 +81,13 @@ struct FHIRExchangeStateTests {
             timeZone: firstZone,
             conversionInstant: firstInstant,
             conversionFacts: try .testing(),
-            devices: .testing()
+            devices: try .testing()
         )
         let laterFacts = FHIRExchangeStateStore.SensorBatchFacts(
             timeZone: .gmt,
             conversionInstant: later,
             conversionFacts: try .testing(build: "101", operatingSystem: "27.0", studyRevision: 2),
-            devices: .testing(device: UpdatedSensorKitDevice(), sources: [.pinnedPeripheral()])
+            devices: try .testing(device: UpdatedSensorKitDevice(), sources: [.pinnedPeripheral()])
         )
         #expect(try store.sensorBatchFacts(batchKey, current: firstFacts) == firstFacts)
         try store.verifySensorRetryDigest(Data("first".utf8), batchKey: batchKey, sourceRecordID: sourceID)
@@ -363,13 +363,13 @@ extension FHIRExchangeStateTests {
             timeZone: firstZone,
             conversionInstant: firstInstant,
             conversionFacts: try .testing(),
-            devices: .testing()
+            devices: try .testing()
         )
         let laterFacts = FHIRExchangeStateStore.SensorBatchFacts(
             timeZone: .gmt,
             conversionInstant: firstInstant.addingTimeInterval(60),
             conversionFacts: try .testing(build: "101"),
-            devices: .testing(device: UpdatedSensorKitDevice())
+            devices: try .testing(device: UpdatedSensorKitDevice())
         )
         let abandoned = record(of: "SRSensor.heartRate")
         // Shares the abandoned token as a string prefix, but is a different source.

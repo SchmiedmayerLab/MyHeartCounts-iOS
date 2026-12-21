@@ -15,7 +15,8 @@ public import Foundation
 /// - `batchinfo.json`: the batch's ``BatchInfo``, which sums up the records it holds.
 /// - `bundle.json`: the one FHIR Bundle that holds every record, verbatim.
 /// - `recordings/<name>`: each sensor recording the Bundle references, and `documents/<name>`: each file a clinical record
-///     carries, at the path relative to the archive's root that the Bundle states (see ``path(forName:in:)``).
+///     carries, and the FHIR resource of a clinical record that carries files, at the path relative to the archive's root that
+///     the Bundle states (see ``path(forName:in:)``).
 ///
 /// Records are added one at a time: each record's recordings are written to the archive's file right away, and
 /// ``finalize(bundle:)`` writes `bundle.json` and `batchinfo.json`. An archive that is not finalized removes its file.
@@ -35,7 +36,7 @@ public struct UploadBatchArchive: ~Copyable {
         public enum Directory: String, CaseIterable, Hashable, Sendable {
             /// A sensor recording, such as SensorKit samples.
             case recordings = "recordings/"
-            /// A file a clinical record carries, such as a clinical note's PDF.
+            /// A file a clinical record carries, such as a clinical note's PDF, or the FHIR resource of a record with such files.
             case documents = "documents/"
         }
 

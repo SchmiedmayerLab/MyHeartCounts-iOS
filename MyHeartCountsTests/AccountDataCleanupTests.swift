@@ -106,7 +106,7 @@ struct AccountDataCleanupTests {
             timeZone: .gmt,
             conversionInstant: ExchangeHarness.start,
             conversionFacts: try .testing(),
-            devices: .testing()
+            devices: try .testing()
         )
         _ = try retryState.sensorBatchFacts("batch", current: earlierFacts)
         #expect(!(try staging.isEmpty))
@@ -127,7 +127,7 @@ struct AccountDataCleanupTests {
             timeZone: .gmt,
             conversionInstant: ExchangeHarness.start.addingTimeInterval(60),
             conversionFacts: try .testing(build: "101"),
-            devices: .testing(device: UpdatedSensorKitDevice())
+            devices: try .testing(device: UpdatedSensorKitDevice())
         )
         #expect(try nextRetryState.sensorBatchFacts("batch", current: laterFacts) == laterFacts)
     }

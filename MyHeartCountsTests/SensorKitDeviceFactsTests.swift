@@ -165,7 +165,7 @@ struct SensorKitDeviceFactsTests {
     /// stating it, so a redelivery keeps naming the `SRDevice` as its Observations' device.
     @Test
     func devicesPersistedWithoutTheSampleFlagReadBackWithoutIt() throws {
-        let devices = SensorBatchDevices.testing(sources: [.pinnedPeripheral()], sourcesSuppliedEverySample: true)
+        let devices = try SensorBatchDevices.testing(sources: [.pinnedPeripheral()], sourcesSuppliedEverySample: true)
         var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(devices)) as? [String: Any])
         #expect(object.removeValue(forKey: "sourcesSuppliedEverySample") as? Bool == true)
         let legacy = try JSONDecoder().decode(SensorBatchDevices.self, from: JSONSerialization.data(withJSONObject: object))
