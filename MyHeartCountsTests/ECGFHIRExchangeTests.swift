@@ -58,7 +58,7 @@ struct ECGFHIRExchangeTests {
     }
 
     /// A redelivery that changed any session property the graph states, at the same acquisition coordinate, fails its
-    /// batch as drift before anything is exported or written, although Grove's own evidence of the session is unchanged.
+    /// batch as drift before anything is exported or written.
     @Test
     func sessionPropertyDriftFailsTheBatch() async throws {
         let original = Session().value
@@ -78,8 +78,7 @@ struct ECGFHIRExchangeTests {
         for (property, drift) in drifts {
             var drifted = Session()
             drift(&drifted)
-            // Grove's evidence of the session omits the property, so only MHC's supplement can catch the drift.
-            #expect(try SensorKitPreparedStructuredRecord(electrocardiogram: drifted.value).retryEvidence == evidence, "\(property)")
+            #expect(try SensorKitPreparedStructuredRecord(electrocardiogram: drifted.value).retryEvidence != evidence, "\(property)")
             let redelivered = RecordedSensorKitUploads()
             await #expect(throws: FHIRExchangeStateError.retryContentChanged(sourceRecordID: sourceRecordID.value), "\(property)") {
                 try await Self.upload([drifted.value], publication: harness.publication(uploads: redelivered))

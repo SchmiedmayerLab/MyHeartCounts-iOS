@@ -61,11 +61,10 @@ struct UploadStrategyECG: MHCSensorSampleUploadStrategy {
 
 
 extension SensorKitECGSession {
-    /// The session properties an ECG's record states that Grove's retry evidence of the session omits: its start, sampling
+    /// The session properties an ECG's record states besides its identifier, states and waveform: its start, sampling
     /// frequency, lead and guidance, each as its exact bits.
     ///
-    /// Grove's evidence covers the session's identifier, states and waveform, so without these a redelivery that changed
-    /// one of them at the same acquisition coordinate would publish changed content instead of failing as drift.
+    /// Grove's retry evidence of the session covers them too, since the version that follows 0.3.0-beta.20.
     var retryEvidenceSupplement: Data {
         var evidence = Data()
         for word in [

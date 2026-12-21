@@ -23,35 +23,76 @@ extension SRPhotoplethysmogramSample {
             for sensor: Sensor<SRPhotoplethysmogramSample>,
             activity: SensorKitDataFetcher.InProgressActivity
         ) async throws {
-            guard let timeRange = samples.coveredTimeRange else {
-                return
-            }
             let ppgSamples = Array(samples)
-            // The whole batch is one record, so a batch Grove refuses is skipped as a whole.
-            let prepared = try SensorKitRecordRefusal.preparing(record: 0, of: sensor, in: publication) {
-                try SensorKitPPGRecording(samples: ppgSamples).prepared()
-            }
-            guard let prepared else {
+            guard !ppgSamples.isEmpty else {
                 return
             }
-            let upload = SensorKitRecordUpload(
-                ordinal: 0,
-                sampleCount: ppgSamples.count,
+            // A batch Grove can't encode is skipped as a whole.
+            let parts = try SensorKitRecordRefusal.preparing(record: 0, of: sensor, in: publication) {
+                try Self.parts(of: SensorKitPPGRecording(samples: ppgSamples))
+            }
+            guard let parts else {
+                return
+            }
+            let uploads = Self.uploads(of: parts) { ppgSamples[$0].coveredTimeRange }
+            try await publish(uploads, for: sensor, publication: publication, activity: activity)
+        }
+    }
+}
+
+
+extension SRPhotoplethysmogramSample.UploadStrategy {
+    /// Some consecutive samples of a batch, encoded as a recording of their own.
+    struct Part {
+        /// The samples' positions in the batch.
+        let samples: Range<Int>
+        let prepared: SensorKitPreparedPPGRecording
+    }
+
+    /// `recording`, the whole batch, as recordings of at most `maximumByteCount` bytes: Grove refuses a larger one, and the
+    /// batch would be lost.
+    ///
+    /// That is one recording, unless it is too large; it is then halved until every part fits. The same batch always splits
+    /// the same way, so a redelivery repeats every record.
+    static func parts(
+        of recording: SensorKitPPGRecording,
+        maximumByteCount: Int = RegisteredRecordingFormat.maximumDecodedPayloadByteCount
+    ) throws -> [Part] {
+        func parts(of samples: Range<Int>) throws -> [Part] {
+            let prepared = try SensorKitPPGRecording(records: Array(recording.records[samples])).prepared()
+            guard prepared.data.count > maximumByteCount, samples.count > 1 else {
+                return [Part(samples: samples, prepared: prepared)]
+            }
+            let middle = samples.lowerBound + samples.count / 2
+            return try parts(of: samples.lowerBound..<middle) + parts(of: middle..<samples.upperBound)
+        }
+        return try parts(of: recording.records.indices)
+    }
+
+    /// One record for each of `parts`, whose samples cover the time span `timeRange` gives.
+    static func uploads(of parts: [Part], timeRange: (Range<Int>) -> Range<Date>?) -> [SensorKitRecordUpload] {
+        parts.enumerated().compactMap { ordinal, part in
+            // Only a part without samples has no time span, and there is none.
+            guard let timeRange = timeRange(part.samples) else {
+                return nil
+            }
+            return SensorKitRecordUpload(
+                ordinal: ordinal,
+                sampleCount: part.samples.count,
                 timeRange: timeRange,
-                sidecar: SensorKitUploadSidecar(data: prepared.data, fileExtension: "mhcPPG2"),
-                retryEvidence: prepared.retryEvidence
+                sidecar: SensorKitUploadSidecar(data: part.prepared.data, fileExtension: "mhcPPG2"),
+                retryEvidence: part.prepared.retryEvidence
             ) { sourceRecordID, title, sidecarPath in
                 guard let sidecarPath else {
                     throw SensorKitRecordError.missingProviderValue("photoplethysmogram.location")
                 }
-                return try prepared.sensorKitRecord(
+                return try part.prepared.sensorKitRecord(
                     sourceRecordID: sourceRecordID,
                     title: title,
                     location: .sidecar(path: sidecarPath),
                     admission: .callerAuthorizedOpaquePayload
                 )
             }
-            try await publish([upload], for: sensor, publication: publication, activity: activity)
         }
     }
 }
