@@ -8,6 +8,7 @@
 
 import Foundation
 import Grove
+import GroveFoundation
 import GroveHealthKit
 import GroveScheduler
 import GroveStudy
@@ -65,7 +66,7 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
                 await self?.checkForMissedECGs()
             }
         }
-        observePairingState()
+        updateReminders()
     }
     
     /// Whether an event is an ECG task that the app currently hides. ECG tasks that were already completed aren't hidden.
@@ -116,24 +117,23 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
         }
     }
     
-    /// Reschedules the reminders whenever ECG tasks become hidden or visible, since hidden ECG tasks don't send any.
-    private func observePairingState() {
-        let wereHidden = hidesECGTasks
-        withObservationTracking {
-            _ = hidesECGTasks
+    /// Rebuilds the reminders if ECG tasks became hidden or visible since the last time, and whenever they do, since hidden ECG tasks don't send any.
+    ///
+    /// The app already knew whether an Apple Watch is paired before it left reminders out, so the state the reminders were last rebuilt for is
+    /// remembered separately: otherwise, a reminder scheduled by an earlier version would stay.
+    private func updateReminders() {
+        let hidesReminders = withObservationTracking {
+            hidesECGTasks
         } onChange: { [weak self] in
             // called before the new value is set; the task runs after that.
             Swift::Task { @MainActor in
-                self?.handlePairingStateChange(ecgTasksWereHidden: wereHidden)
+                self?.updateReminders()
             }
         }
-    }
-    
-    private func handlePairingStateChange(ecgTasksWereHidden wereHidden: Bool) {
-        if hidesECGTasks != wereHidden, studyManager?.studyEnrollments.isEmpty == false {
+        if LocalPreferencesStore.standard[.hidesECGReminders] != hidesReminders {
             scheduler.manuallyScheduleNotificationRefresh()
+            LocalPreferencesStore.standard[.hidesECGReminders] = hidesReminders
         }
-        observePairingState()
     }
     
     private func completeOpenTasks(forECGRecordedAt date: Date) {
@@ -167,4 +167,10 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
             return []
         }
     }
+}
+
+
+extension LocalPreferenceKeys {
+    /// Whether the reminders were last rebuilt with ECG tasks hidden.
+    fileprivate static let hidesECGReminders = LocalPreferenceKey<Bool>("hidesECGReminders", default: false)
 }
