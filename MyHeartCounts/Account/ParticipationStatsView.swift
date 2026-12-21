@@ -40,6 +40,8 @@ struct ParticipationStatsView: View {
     @State private var loadedStats: LoadedStats?
     @State private var refreshID = UUID()
     @State private var isShowingExplainerSheet = false
+    /// The info sheet's height; starts as an estimate and is then adjusted to fit the sheet's content.
+    @State private var explainerSheetHeight: CGFloat = 300
     @State private var engagementDestination: EngagementSection.Destination?
     
     private var stats: ParticipationStatsProvider.Stats? {
@@ -113,6 +115,20 @@ struct ParticipationStatsView: View {
                     }
                     .padding(.vertical, 8)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    // How much taller (or, if negative, shorter) the sheet needs to be to fit its content exactly.
+                    // The insets include the navigation bar and the bottom safe area.
+                    guard geometry.contentSize.height > 0 else {
+                        return 0
+                    }
+                    return geometry.contentInsets.top + geometry.contentSize.height + geometry.contentInsets.bottom
+                        - geometry.containerSize.height
+                } action: { _, missingHeight in
+                    if abs(missingHeight) >= 1 {
+                        explainerSheetHeight += missingHeight
+                    }
+                }
                 .navigationTitle("Info")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -121,7 +137,7 @@ struct ParticipationStatsView: View {
                     }
                 }
             }
-            .presentationDetents([.medium])
+            .presentationDetents([.height(explainerSheetHeight)])
             .presentationDragIndicator(.visible)
         }
     }
