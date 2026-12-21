@@ -42,9 +42,7 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
     ///
     /// `false` as long as the app doesn't know whether there is one.
     ///
-    /// - Note: A hidden task's reminder is still sent, since GroveScheduler has no way to leave a task's reminders out. (Emptying the reminder's
-    ///     content doesn't work: iOS rejects notifications without content, and the scheduler then stops scheduling the other reminders.)
-    ///     That's one reminder at most, since the next ECG task is only scheduled once this one is completed.
+    /// Hidden tasks don't send reminders either (see ``MyHeartCountsStandard/shouldScheduleNotifications(for:)``).
     var hidesECGTasks: Bool {
         watchConnection.pairingState == .notPaired
     }
@@ -67,6 +65,7 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
                 await self?.checkForMissedECGs()
             }
         }
+        observePairingState()
     }
     
     /// Whether an event is an ECG task that the app currently hides. ECG tasks that were already completed aren't hidden.
@@ -115,6 +114,26 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
         } catch {
             logger.error("Unable to look for missed ECGs: \(error)")
         }
+    }
+    
+    /// Reschedules the reminders whenever ECG tasks become hidden or visible, since hidden ECG tasks don't send any.
+    private func observePairingState() {
+        let wereHidden = hidesECGTasks
+        withObservationTracking {
+            _ = hidesECGTasks
+        } onChange: { [weak self] in
+            // called before the new value is set; the task runs after that.
+            Swift::Task { @MainActor in
+                self?.handlePairingStateChange(ecgTasksWereHidden: wereHidden)
+            }
+        }
+    }
+    
+    private func handlePairingStateChange(ecgTasksWereHidden wereHidden: Bool) {
+        if hidesECGTasks != wereHidden, studyManager?.studyEnrollments.isEmpty == false {
+            scheduler.manuallyScheduleNotificationRefresh()
+        }
+        observePairingState()
     }
     
     private func completeOpenTasks(forECGRecordedAt date: Date) {
