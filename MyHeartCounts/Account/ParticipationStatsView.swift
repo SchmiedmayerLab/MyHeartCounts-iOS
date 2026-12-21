@@ -40,7 +40,7 @@ struct ParticipationStatsView: View {
     @State private var loadedStats: LoadedStats?
     @State private var refreshID = UUID()
     @State private var isShowingExplainerSheet = false
-    /// The info sheet's height; starts as an estimate and is then adjusted to fit the sheet's content.
+    /// The info sheet's height; starts as an estimate and is then set to fit the sheet's content.
     @State private var explainerSheetHeight: CGFloat = 300
     @State private var engagementDestination: EngagementSection.Destination?
     
@@ -117,16 +117,16 @@ struct ParticipationStatsView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    // How much taller (or, if negative, shorter) the sheet needs to be to fit its content exactly.
-                    // The insets include the navigation bar and the bottom safe area.
+                    // The height that fits the content: the top inset is the navigation bar. The bottom safe area is left out,
+                    // since a sheet's detent height doesn't include it (see `UISheetPresentationController.Detent.custom`).
+                    // Taller than the screen allows (e.g., with very large text), the sheet stops at its maximum and scrolls.
                     guard geometry.contentSize.height > 0 else {
                         return 0
                     }
-                    return geometry.contentInsets.top + geometry.contentSize.height + geometry.contentInsets.bottom
-                        - geometry.containerSize.height
-                } action: { _, missingHeight in
-                    if abs(missingHeight) >= 1 {
-                        explainerSheetHeight += missingHeight
+                    return geometry.contentInsets.top + geometry.contentSize.height
+                } action: { _, height in
+                    if height > 0 {
+                        explainerSheetHeight = height
                     }
                 }
                 .navigationTitle("Info")
