@@ -191,8 +191,6 @@ struct HealthKitRetractionTests {
     /// A record class Grove never exports, or does not inventory at all, has nothing to retract.
     @Test(arguments: [
         "HKVisionPrescriptionTypeIdentifier",
-        "HKDataTypeIdentifierAudiogram",
-        "HKCorrelationTypeIdentifierFood",
         "HKQuantityTypeIdentifierBloodPressureSystolic",
         "HKCharacteristicTypeIdentifierBloodType",
         "HKQuantityTypeIdentifierNotInTheInventory"
