@@ -203,8 +203,8 @@ struct HealthUploadStagingDrainLivenessTests {
     }
 
     /// Stages deletions of `samples`, as the anchored query reports them.
-    private static func delete(_ samples: [HKQuantitySample], in staging: HealthUploadStaging) throws {
-        try staging.add(samples.map { try HKDeletedObject.make(uuid: $0.uuid) }, ofType: .stepCount, deletedAfter: nil)
+    private static func delete(_ samples: [HKQuantitySample], in staging: HealthUploadStaging) async throws {
+        try await staging.add(samples.map { try HKDeletedObject.make(uuid: $0.uuid) }, ofType: .stepCount, deletedAfter: nil)
     }
 
     /// Bytes that are no zstd frame.
@@ -367,7 +367,7 @@ extension HealthUploadStagingDrainLivenessTests {
     @Test
     func aConflictingRetractionStagesTwoRetractionBundles() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
+        try await Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
 
         let drain = try await DrainRecording().deletions(of: staging, retractionOutcomes: { staging, rows, subject in
             var outcomes = try await staging.retractionBatch(for: rows, subject: subject)
@@ -692,7 +692,7 @@ extension HealthUploadStagingDrainLivenessTests {
         let staging = try await HealthUploadStaging.resolvedForTesting(autoElideUploadsWhenInsertingDeletions: false)
         let samples = (0..<2).map(ExchangeHarness.steps)
         try await staging.add(samples)
-        try Self.delete(samples, in: staging)
+        try await Self.delete(samples, in: staging)
         if corruptRow {
             try staging.replacePayload(of: try #require(try staging.sampleRows().first), with: Self.corruptPayload())
         }
@@ -720,7 +720,7 @@ extension HealthUploadStagingDrainLivenessTests {
         let staging = try await HealthUploadStaging.resolvedForTesting()
         try await staging.add((0..<2).map(ExchangeHarness.steps))
         try staging.replacePayload(of: try #require(try staging.sampleRows().first), with: Self.corruptPayload())
-        try Self.delete([ExchangeHarness.steps(2)], in: staging)
+        try await Self.delete([ExchangeHarness.steps(2)], in: staging)
 
         let drain = DrainRecording()
         let finished = try await drain.stagedUploads(of: staging)
@@ -738,7 +738,7 @@ extension HealthUploadStagingDrainLivenessTests {
     func aSampleDrainThatStopsEarlyLeavesTheDeletions() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
         try await staging.add([ExchangeHarness.steps(0)])
-        try Self.delete([ExchangeHarness.steps(1)], in: staging)
+        try await Self.delete([ExchangeHarness.steps(1)], in: staging)
         let chunks = Mutex(0)
 
         let drain = DrainRecording()
@@ -762,7 +762,7 @@ extension HealthUploadStagingDrainLivenessTests {
         struct StagingFailure: Error {}
         let staging = try await HealthUploadStaging.resolvedForTesting()
         try await staging.add([ExchangeHarness.steps(0)])
-        try Self.delete([ExchangeHarness.steps(1)], in: staging)
+        try await Self.delete([ExchangeHarness.steps(1)], in: staging)
         let subject = try ExchangeHarness.subject
 
         await #expect(throws: StagingFailure.self) {
@@ -790,7 +790,7 @@ extension HealthUploadStagingDrainLivenessTests {
     @Test
     func aRetractionThatFailsAloneStagesItsRecord() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<3).map(ExchangeHarness.steps), in: staging)
+        try await Self.delete((0..<3).map(ExchangeHarness.steps), in: staging)
         let subject = try ExchangeHarness.subject
         let rows = try staging.deletionRows()
         let planned = try await staging.retractionBatch(for: rows, subject: subject).map { try #require(Self.record(of: $0)) }
@@ -832,7 +832,7 @@ extension HealthUploadStagingDrainLivenessTests {
             subjectValue: statesEveryField ? subject.identity.value : nil
         )
         try staging.insertRow(refused)
-        try Self.delete([ExchangeHarness.steps(0)], in: staging)
+        try await Self.delete([ExchangeHarness.steps(0)], in: staging)
 
         let drain = try await DrainRecording().deletions(of: staging, retractionOutcomes: Self.refusing(refused.sampleId))
 
@@ -893,14 +893,14 @@ extension HealthUploadStagingDrainLivenessTests {
             try await staging.add([ExchangeHarness.steps(0)])
             try staging.replacePayload(of: try #require(try staging.sampleRows().first), with: Self.corruptPayload())
         case .deletion:
-            try Self.delete([ExchangeHarness.steps(0)], in: staging)
+            try await Self.delete([ExchangeHarness.steps(0)], in: staging)
         }
         staging.testing?.subject = drainSubject
         var ownVersions: [[RecordVersion]] = []
         if besideOwnRows {
             let sample = ExchangeHarness.steps(1)
             try await staging.add([sample])
-            try Self.delete([ExchangeHarness.steps(2)], in: staging)
+            try await Self.delete([ExchangeHarness.steps(2)], in: staging)
             ownVersions = [[try Self.record(of: try #require(try staging.sampleRows().first { $0.sampleId == sample.uuid })).version]]
         }
 
@@ -944,7 +944,7 @@ extension HealthUploadStagingDrainLivenessTests {
     func aRetractionNamingAnotherSubjectIsRemoved() async throws {
         let otherSubject = try ExchangeHarness.otherSubject
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
+        try await Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
 
         let drain = try await DrainRecording().deletions(of: staging, retractionOutcomes: { staging, rows, _ in
             try await staging.retractionBatch(for: rows, subject: otherSubject)
@@ -978,7 +978,7 @@ extension HealthUploadStagingDrainLivenessTests {
     @Test
     func aRetractionStatingNoSubjectIsStatedByNoOne() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
+        try await Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
 
         let drain = try await DrainRecording().deletions(of: staging, retractionOutcomes: { staging, rows, subject in
             try await staging.retractionBatch(for: rows, subject: subject).map { outcome in
@@ -1041,7 +1041,7 @@ extension HealthUploadStagingDrainLivenessTests {
             let added = ExchangeHarness.steps(index)
             let deleted = ExchangeHarness.steps(index + 2)
             try await staging.add([added])
-            try Self.delete([deleted], in: staging)
+            try await Self.delete([deleted], in: staging)
 
             let sample = try #require(try staging.sampleRows().first { $0.sampleId == added.uuid })
             let deletion = try #require(try staging.deletionRows().first { $0.sampleId == deleted.uuid })
@@ -1105,7 +1105,7 @@ extension HealthUploadStagingDrainLivenessTests {
         try await staging.add([sample])
         staging.testing?.subject = drainSubject
 
-        try Self.delete([sample], in: staging)
+        try await Self.delete([sample], in: staging)
 
         #expect(try staging.fetchCount(of: HealthUploadStaging.PendingSampleRecord.self) == 1)
         #expect(try staging.fetchCount(of: HealthUploadStaging.PendingDeletionRecord.self) == 1)
@@ -1132,7 +1132,7 @@ extension HealthUploadStagingDrainLivenessTests {
             try staging.setStoredSubject(of: try #require(try staging.sampleRows().first), to: nil)
         }
 
-        try Self.delete([sample], in: staging)
+        try await Self.delete([sample], in: staging)
 
         #expect(try staging.isEmpty)
     }
@@ -1143,7 +1143,7 @@ extension HealthUploadStagingDrainLivenessTests {
         let sample = ExchangeHarness.steps(0)
         try await staging.add([sample])
         staging.testing?.subject = try ExchangeHarness.otherSubject
-        try Self.delete([sample], in: staging)
+        try await Self.delete([sample], in: staging)
 
         #expect(try staging.elidePendingUploadsWherePossible(dryRun: true).isEmpty)
         #expect(try staging.elidePendingUploadsWherePossible().isEmpty)
@@ -1162,7 +1162,7 @@ extension HealthUploadStagingDrainLivenessTests {
         let staging = try await HealthUploadStaging.resolvedForTesting(autoElideUploadsWhenInsertingDeletions: false)
         let sample = ExchangeHarness.steps(0)
         try await staging.add([sample])
-        try Self.delete([sample], in: staging)
+        try await Self.delete([sample], in: staging)
 
         #expect(try staging.elidePendingUploadsWherePossible(dryRun: true) == [Self.stepCount: 1])
         #expect(try staging.elidePendingUploadsWherePossible() == [Self.stepCount: 1])
@@ -1282,7 +1282,7 @@ extension HealthUploadStagingDrainLivenessTests {
     @Test
     func aSecondDeletionDrainAfterACrashStagesTheSameFiles() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<4).map(ExchangeHarness.steps), in: staging)
+        try await Self.delete((0..<4).map(ExchangeHarness.steps), in: staging)
         let subject = try ExchangeHarness.subject
         let rows = try staging.deletionRows()
         let planned = try await staging.retractionBatch(for: rows, subject: subject).map { try #require(Self.record(of: $0)) }
@@ -1363,7 +1363,7 @@ extension HealthUploadStagingDrainLivenessTests {
     @Test
     func aRetractionBundleLeavesAsAnArchiveWithoutATimeSpan() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
+        try await Self.delete((0..<2).map(ExchangeHarness.steps), in: staging)
 
         let drain = try await DrainRecording().deletions(of: staging)
 

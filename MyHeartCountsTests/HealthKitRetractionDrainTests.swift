@@ -46,8 +46,12 @@ struct HealthKitRetractionDrainTests {
     }
 
     /// Stages deletions of `samples` of `sampleType`, as the anchored query reports them.
-    private static func delete<Sample>(_ samples: [HKSample], ofType sampleType: SampleType<Sample>, in staging: HealthUploadStaging) throws {
-        try staging.add(samples.map { try HKDeletedObject.make(uuid: $0.uuid) }, ofType: sampleType, deletedAfter: nil)
+    private static func delete<Sample>(
+        _ samples: [HKSample],
+        ofType sampleType: SampleType<Sample>,
+        in staging: HealthUploadStaging
+    ) async throws {
+        try await staging.add(samples.map { try HKDeletedObject.make(uuid: $0.uuid) }, ofType: sampleType, deletedAfter: nil)
     }
 
     /// Drains every staged deletion, none of which may leave as anything but a Retraction Bundle.
@@ -105,8 +109,8 @@ struct HealthKitRetractionDrainTests {
         try await staging.add(heartRates)
         let delivered = try staging.drainStagedSamples().values.map { try ExchangeRecord(validating: $0).sourceRecord }
         #expect(delivered.count == 5)
-        try Self.delete(steps, ofType: .stepCount, in: staging)
-        try Self.delete(heartRates, ofType: .heartRate, in: staging)
+        try await Self.delete(steps, ofType: .stepCount, in: staging)
+        try await Self.delete(heartRates, ofType: .heartRate, in: staging)
 
         let drain = try await Self.drain(staging)
 
@@ -122,7 +126,7 @@ struct HealthKitRetractionDrainTests {
     @Test
     func drainedBundleSplicesTheRetractionRecordsEntries() async throws {
         let staging = try await HealthUploadStaging.resolvedForTesting()
-        try Self.delete((0..<3).map(ExchangeHarness.steps), ofType: .stepCount, in: staging)
+        try await Self.delete((0..<3).map(ExchangeHarness.steps), ofType: .stepCount, in: staging)
         var staged: [DrainedChunk] = []
         let retracted = Mutex<[ExchangeRecord]>([])
 
@@ -171,7 +175,7 @@ struct HealthKitRetractionDrainTests {
         try await withTemporaryRoot { root in
             let database = root.appending(path: "healthObservations.sqlite3", directoryHint: .notDirectory)
             let staging = try await HealthUploadStaging.resolvedForTesting(persistence: .onDisk(url: database))
-            try Self.delete((0..<3).map(ExchangeHarness.steps), ofType: .stepCount, in: staging)
+            try await Self.delete((0..<3).map(ExchangeHarness.steps), ofType: .stepCount, in: staging)
             // Another connection makes removing the drained rows fail.
             let saboteur = try DatabaseQueue(path: database.path(percentEncoded: false))
             try await saboteur.write { db in

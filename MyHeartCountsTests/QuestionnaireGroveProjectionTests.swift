@@ -228,7 +228,7 @@ struct QuestionnaireHealthKitProjectionTests {
         response.apply(writerContext: try .current(
             applicationIdentifierSystem: FHIRExchangeIdentifiers.application
         ))
-        let exporter = try await store.questionnaireExporter(subject: try subject)
+        let exporter = try store.questionnaireExporter(subject: try subject, facts: .testing())
         return try await MyHeartCountsStandard.healthKitSamples(
             extractedFrom: response,
             answering: questionnaire,

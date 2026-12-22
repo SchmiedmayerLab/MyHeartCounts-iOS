@@ -108,7 +108,7 @@ extension ModelsR4.Extension {
 extension FHIRExtensionBuilderProtocol where Self == FHIRExtensionBuilder<Void> {
     /// A FHIR Extension Builder which writes the ``MHCAppRevision`` into a FHIR resource.
     ///
-    /// Part of `MyHeartCountsStandard.defaultHealthObservationFHIRExtensions`, i.e. applied to every FHIR resource
+    /// Part of `MyHeartCountsStandard.defaultHealthObservationFHIRExtensions(study:)`, i.e. applied to every FHIR resource
     /// created from a ``HealthObservation``.
     static var mhcAppRevision: Self {
         .init { resource in

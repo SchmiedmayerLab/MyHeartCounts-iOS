@@ -18,7 +18,7 @@ extension FHIRExchangeStateStore {
     ///
     /// Every exporter factory reads the identity secret once and passes it here and to its repository scope. A producer
     /// states `facts` for as long as it lives, so each exporter is built as often as its facts can change: HealthKit's when
-    /// the account or enrollment changes, SensorKit's per batch, and the questionnaire exporter per response.
+    /// a batch finds that the account or the facts changed, SensorKit's per batch, and the questionnaire exporter per response.
     func exchangeProducer(
         subject: FHIRExchangeSubject,
         facts: ConversionFacts,
@@ -57,13 +57,13 @@ extension FHIRExchangeStateStore {
 
 
 extension FHIRExchangeStateStore {
-    /// The exporter of `subject`'s questionnaire responses, under the facts as they stand now.
+    /// The exporter of `subject`'s questionnaire responses, stating `facts`.
     ///
-    /// Building it reads the keychain identity secret once, and the app facts and enrollment.
-    func questionnaireExporter(subject: FHIRExchangeSubject) async throws -> QuestionnaireFHIRExporter {
+    /// Building it reads the keychain identity secret once.
+    func questionnaireExporter(subject: FHIRExchangeSubject, facts: ConversionFacts) throws -> QuestionnaireFHIRExporter {
         let secret = try identitySecret()
         return QuestionnaireFHIRExporter(
-            producer: try exchangeProducer(subject: subject, facts: try await .current(), secret: secret),
+            producer: try exchangeProducer(subject: subject, facts: facts, secret: secret),
             repositoryScope: try Self.repositoryScope(.questionnaire, subject: subject, secret: secret)
         )
     }

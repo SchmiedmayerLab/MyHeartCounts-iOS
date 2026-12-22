@@ -19,29 +19,25 @@ import HealthKit
 import Testing
 
 
-/// The holder's fence, and what staging does with it: `forTesting` staging answers these lookups itself, so these tests stage
-/// as production does, through a holder they set directly.
+/// Which exporter the holder gives a batch, and what staging does with it: `forTesting` staging answers these lookups itself, so
+/// these tests stage as production does, through a holder that reads a test's participant and enrollment.
 @Suite
 struct HealthKitExporterHolderTests {
-    /// Staging as production builds it, over `holder`: without testing overrides, every exporter and subject is the holder's.
-    private static func productionStaging(over holder: HealthKitExporterHolder) async -> HealthUploadStaging {
-        let staging = HealthUploadStaging(persistence: .inMemory)
-        await withDependencyResolution(standard: BatchExportTestStandard()) {
-            holder
-            staging
-            HealthKit()
-        }
-        return staging
-    }
+    private let enrollment: TestEnrollment
+    private let holder = HealthKitExporterHolder()
 
-    /// What the holder states while `subject` is signed in.
-    private static func current(of subject: FHIRExchangeSubject) throws -> HealthKitExporterHolder.Current {
-        HealthKitExporterHolder.Current(exporter: try ExchangeHarness().exporter(subject: subject), subject: subject)
+    init() throws {
+        enrollment = TestEnrollment()
+        holder.testing = .init(
+            subject: try ExchangeHarness.subject,
+            studyManager: enrollment.studyManager,
+            stateStore: FHIRExchangeStateStore()
+        )
     }
 
     /// One deletion, as the anchored query reports it.
-    private static func deleteSample(in staging: HealthUploadStaging) throws {
-        try staging.add([try HKDeletedObject.make(uuid: UUID())], ofType: .stepCount, deletedAfter: nil)
+    private static func deleteSample(in staging: HealthUploadStaging) async throws {
+        try await staging.add([try HKDeletedObject.make(uuid: UUID())], ofType: .stepCount, deletedAfter: nil)
     }
 
     private static func generation() -> Int {
@@ -73,36 +69,58 @@ struct HealthKitExporterHolderTests {
         return staged
     }
 
-    /// While no account's exporter is built, a batch has none to export through, also once one was cleared.
+    /// Without an enrollment there is no exporter: before the participant enrolls, after they left, and while no study manager is
+    /// loaded.
     @Test
-    func holderWithoutAnExporterIsUnavailable() throws {
-        let holder = HealthKitExporterHolder()
-        #expect(throws: FHIRExchangeStateError.healthKitExporterUnavailable) {
-            _ = try holder.current(forBatchOf: 0)
+    func aParticipantWhoIsNotEnrolledHasNoExporter() async throws {
+        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
+            _ = try await holder.current(forBatchOf: Self.generation())
         }
 
-        holder.set(try Self.current(of: ExchangeHarness.subject), accountDataGeneration: 0)
-        _ = try holder.current(forBatchOf: 0)
-        holder.set(nil, accountDataGeneration: 0)
-        #expect(throws: FHIRExchangeStateError.healthKitExporterUnavailable) {
-            _ = try holder.healthKitExporter(forBatchOf: 0)
+        try await enrollment.enroll()
+        _ = try await holder.current(forBatchOf: Self.generation())
+        try await enrollment.leave()
+        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
+            _ = try await holder.healthKitExporter(forBatchOf: Self.generation())
         }
+
+        try await enrollment.enroll()
+        holder.testing?.studyManager = nil
+        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
+            _ = try await holder.current(forBatchOf: Self.generation())
+        }
+    }
+
+    /// The exporter is kept from batch to batch, and replaced once the enrollment or the account is another.
+    @Test
+    func theExporterIsKeptUntilTheEnrollmentOrTheAccountChanges() async throws {
+        try await enrollment.enroll(revision: 1)
+        let first = try await holder.current(forBatchOf: Self.generation())
+        #expect(first.facts.study == .init(id: enrollment.studyID.uuidString, revision: 1))
+        #expect(try await holder.healthKitExporter(forBatchOf: Self.generation()) === first.exporter)
+
+        try await enrollment.update(toRevision: 2)
+        let updated = try await holder.current(forBatchOf: Self.generation())
+        #expect(updated.facts.study == .init(id: enrollment.studyID.uuidString, revision: 2))
+        #expect(updated.exporter !== first.exporter)
+
+        holder.testing?.subject = try ExchangeHarness.otherSubject
+        let other = try await holder.current(forBatchOf: Self.generation())
+        #expect(other.subject.isNamed(by: try ExchangeHarness.otherSubject.identity))
+        #expect(other.exporter !== updated.exporter)
     }
 
     /// A batch captured under another generation never exports through the exporter of this one, earlier or later.
     @Test
-    func holderRefusesABatchOfAnotherGeneration() throws {
-        let holder = HealthKitExporterHolder()
-        let subject = try ExchangeHarness.subject
-        holder.set(try Self.current(of: subject), accountDataGeneration: 3)
-
-        #expect(try holder.current(forBatchOf: 3).subject.isNamed(by: subject.identity))
-        for captured in [2, 4] {
-            #expect(throws: FHIRExchangeStateError.staleAccountGeneration(captured: captured, current: 3)) {
-                _ = try holder.current(forBatchOf: captured)
+    func holderRefusesABatchOfAnotherGeneration() async throws {
+        try await enrollment.enroll()
+        _ = try await holder.current(forBatchOf: Self.generation())
+        for captured in [Self.generation() - 1, Self.generation() + 1] {
+            await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
+                _ = try await holder.current(forBatchOf: captured)
             }
-            #expect(throws: FHIRExchangeStateError.staleAccountGeneration(captured: captured, current: 3)) {
-                _ = try holder.healthKitExporter(forBatchOf: captured)
+            await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
+                _ = try await holder.healthKitExporter(forBatchOf: captured)
             }
         }
     }
@@ -110,12 +128,12 @@ struct HealthKitExporterHolderTests {
     /// Without an exporter a delivery stages nothing and throws, which keeps its anchor, so it is delivered again.
     @Test
     func deliveryWithoutAnExporterStagesNothing() async throws {
-        let staging = await Self.productionStaging(over: HealthKitExporterHolder())
+        let staging = await HealthUploadStaging.staging(over: holder)
 
-        #expect(throws: FHIRExchangeStateError.healthKitExporterUnavailable) {
-            try Self.deleteSample(in: staging)
+        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
+            try await Self.deleteSample(in: staging)
         }
-        await #expect(throws: FHIRExchangeStateError.healthKitExporterUnavailable) {
+        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
             try await staging.add([ExchangeHarness.steps(0)])
         }
         #expect(try staging.isEmpty)
@@ -124,35 +142,30 @@ struct HealthKitExporterHolderTests {
     /// An exporter of another generation is refused for each thing staging asks of it.
     @Test
     func stagingRefusesAnExporterOfAnotherGeneration() async throws {
-        let holder = HealthKitExporterHolder()
-        let staging = await Self.productionStaging(over: holder)
-        let subject = try ExchangeHarness.subject
-        let generation = Self.generation()
-        holder.set(try Self.current(of: subject), accountDataGeneration: generation + 1)
-        let stale = FHIRExchangeStateError.staleAccountGeneration(captured: generation, current: generation + 1)
+        try await enrollment.enroll()
+        let staging = await HealthUploadStaging.staging(over: holder)
+        let captured = Self.generation() + 1
 
-        #expect(throws: stale) {
-            try Self.deleteSample(in: staging)
+        await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
+            _ = try await staging.stagingExporter(accountDataGeneration: captured)
         }
-        await #expect(throws: stale) {
-            try await staging.add([ExchangeHarness.steps(0)])
+        await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
+            _ = try await staging.stagingSubject(accountDataGeneration: captured)
         }
-        await #expect(throws: stale) {
-            _ = try await staging.retractionExporter(subject: subject, accountDataGeneration: generation)
+        await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
+            _ = try await staging.retractionExporter(subject: ExchangeHarness.subject, accountDataGeneration: captured)
         }
-        #expect(try staging.isEmpty)
     }
 
     /// Every row stores the subject the holder's exporter was built for.
     @Test
     func rowsStoreTheHoldersSubject() async throws {
-        let holder = HealthKitExporterHolder()
-        let staging = await Self.productionStaging(over: holder)
+        try await enrollment.enroll()
+        let staging = await HealthUploadStaging.staging(over: holder)
         let subject = try ExchangeHarness.subject
-        holder.set(try Self.current(of: subject), accountDataGeneration: Self.generation())
 
         try await staging.add([ExchangeHarness.steps(0)])
-        try Self.deleteSample(in: staging)
+        try await Self.deleteSample(in: staging)
 
         let (samples, deletions) = try staging.writeForTesting { db in
             (try HealthUploadStaging.PendingSampleRecord.fetchAll(db), try HealthUploadStaging.PendingDeletionRecord.fetchAll(db))
@@ -166,15 +179,12 @@ struct HealthKitExporterHolderTests {
     /// The holder's exporter retracts only for the subject it was built for.
     @Test
     func retractionExporterIsTheHoldersOwnSubjects() async throws {
-        let holder = HealthKitExporterHolder()
-        let staging = await Self.productionStaging(over: holder)
-        let subject = try ExchangeHarness.subject
-        let generation = Self.generation()
-        holder.set(try Self.current(of: subject), accountDataGeneration: generation)
+        try await enrollment.enroll()
+        let staging = await HealthUploadStaging.staging(over: holder)
 
-        _ = try await staging.retractionExporter(subject: subject, accountDataGeneration: generation)
+        _ = try await staging.retractionExporter(subject: ExchangeHarness.subject, accountDataGeneration: Self.generation())
         await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
-            _ = try await staging.retractionExporter(subject: ExchangeHarness.otherSubject, accountDataGeneration: generation)
+            _ = try await staging.retractionExporter(subject: ExchangeHarness.otherSubject, accountDataGeneration: Self.generation())
         }
     }
 
@@ -182,20 +192,18 @@ struct HealthKitExporterHolderTests {
     /// under the account retracts it.
     @Test
     func accountChangeMidDrainLeavesTheChunkForTheNextDrain() async throws {
-        let holder = HealthKitExporterHolder()
-        let staging = await Self.productionStaging(over: holder)
+        try await enrollment.enroll()
+        let staging = await HealthUploadStaging.staging(over: holder)
         let subject = try ExchangeHarness.subject
-        let generation = Self.generation()
-        holder.set(try Self.current(of: subject), accountDataGeneration: generation)
-        try Self.deleteSample(in: staging)
+        try await Self.deleteSample(in: staging)
 
-        holder.set(try Self.current(of: ExchangeHarness.otherSubject), accountDataGeneration: generation)
+        holder.testing?.subject = try ExchangeHarness.otherSubject
         await #expect(throws: FHIRExchangeDestinationError.accountChanged) {
             try await Self.drainDeletions(from: staging, subject: subject)
         }
         #expect(try staging.fetchCount(of: HealthUploadStaging.PendingDeletionRecord.self) == 1)
 
-        holder.set(try Self.current(of: subject), accountDataGeneration: generation)
+        holder.testing?.subject = subject
         #expect(try await Self.drainDeletions(from: staging, subject: subject) == 1)
         #expect(try staging.isEmpty)
     }

@@ -13,17 +13,10 @@ import HealthKit
 
 
 extension FHIRExchangeStateStore {
-    /// The exporter of `subject`, the signed-in participant: this installation's facts as they stand when it is built, and
-    /// MHC's identity scope.
+    /// The exporter of `subject`, the signed-in participant, stating `facts`, under MHC's identity scope.
     ///
-    /// Only HealthKit samples need one, and the app keeps one per account and enrollment, which
-    /// ``MyHeartCountsStandard/refreshHealthKitExporter()`` builds, never one per batch. Building it reads the keychain
-    /// identity secret once, and the app facts and enrollment.
-    func healthKitExporter(subject: FHIRExchangeSubject) async throws -> HealthKitFHIRExporter {
-        try healthKitExporter(subject: subject, facts: try await .current())
-    }
-
-    /// ``healthKitExporter(subject:)`` stating `facts` instead of the current ones.
+    /// Only HealthKit samples need one. Building it reads the keychain identity secret, so the app keeps one in
+    /// ``HealthKitExporterHolder`` instead of building one per batch.
     func healthKitExporter(subject: FHIRExchangeSubject, facts: ConversionFacts) throws -> HealthKitFHIRExporter {
         let secret = try identitySecret()
         return try HealthKitFHIRExporter(

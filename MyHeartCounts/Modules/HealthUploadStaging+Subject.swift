@@ -17,12 +17,13 @@ extension HealthUploadStaging {
         #if DEBUG
         if let testing {
             return HealthKitExporterHolder.Current(
-                exporter: try await testing.healthKitExporter(subject: testing.subject),
-                subject: testing.subject
+                exporter: try testing.healthKitExporter(subject: testing.subject),
+                subject: testing.subject,
+                facts: testing.facts
             )
         }
         #endif
-        return try healthKitExporterHolder.current(forBatchOf: accountDataGeneration)
+        return try await healthKitExporterHolder.current(forBatchOf: accountDataGeneration)
     }
 
     /// The exporter of one staged batch, fenced to `accountDataGeneration`.
@@ -34,13 +35,13 @@ extension HealthUploadStaging {
     /// that generation are stored under.
     ///
     /// Throws as ``stagingExporter(accountDataGeneration:)`` does, so a delivery without a subject keeps its anchor.
-    func stagingSubject(accountDataGeneration: Int) throws -> FHIRExchangeSubject {
+    func stagingSubject(accountDataGeneration: Int) async throws -> FHIRExchangeSubject {
         #if DEBUG
         if let testing {
             return testing.subject
         }
         #endif
-        return try healthKitExporterHolder.current(forBatchOf: accountDataGeneration).subject
+        return try await healthKitExporterHolder.current(forBatchOf: accountDataGeneration).subject
     }
 
     /// The exporter that retracts under `subject`: in production the holder's, which must have been built for `subject`.
@@ -50,10 +51,10 @@ extension HealthUploadStaging {
     func retractionExporter(subject: FHIRExchangeSubject, accountDataGeneration: Int) async throws -> HealthKitFHIRExporter {
         #if DEBUG
         if let testing {
-            return try await testing.healthKitExporter(subject: subject)
+            return try testing.healthKitExporter(subject: subject)
         }
         #endif
-        let current = try healthKitExporterHolder.current(forBatchOf: accountDataGeneration)
+        let current = try await healthKitExporterHolder.current(forBatchOf: accountDataGeneration)
         guard subject.isNamed(by: current.subject.identity) else {
             throw FHIRExchangeDestinationError.accountChanged
         }
@@ -83,15 +84,12 @@ extension HealthUploadStaging {
         var subject: FHIRExchangeSubject
         /// An isolated identity store, so staging in a test never touches the host's encrypted exchange state.
         var stateStore: FHIRExchangeStateStore
-        /// The app facts new records state, so a test can change them between deliveries; `nil` uses the app's.
-        var facts: ConversionFacts?
+        /// The facts new records state, so a test can change them between deliveries.
+        var facts: ConversionFacts
 
         /// An exporter of `subject` from ``stateStore``, under ``facts``.
-        func healthKitExporter(subject: FHIRExchangeSubject) async throws -> HealthKitFHIRExporter {
-            if let facts {
-                return try stateStore.healthKitExporter(subject: subject, facts: facts)
-            }
-            return try await stateStore.healthKitExporter(subject: subject)
+        func healthKitExporter(subject: FHIRExchangeSubject) throws -> HealthKitFHIRExporter {
+            try stateStore.healthKitExporter(subject: subject, facts: facts)
         }
     }
 
@@ -101,7 +99,8 @@ extension HealthUploadStaging {
     nonisolated static func forTesting(
         persistence: Persistence,
         autoElideUploadsWhenInsertingDeletions: Bool = true,
-        subject: FHIRExchangeSubject
+        subject: FHIRExchangeSubject,
+        facts: ConversionFacts
     ) -> HealthUploadStaging {
         let staging = Self(
             persistence: persistence,
@@ -110,7 +109,8 @@ extension HealthUploadStaging {
         staging.testing = TestingOverrides(
             subject: subject,
             // Fenced to the live preferences, as staging itself is.
-            stateStore: FHIRExchangeStateStore(accountDataGeneration: LocalPreferencesStore.standard[.accountDataGeneration])
+            stateStore: FHIRExchangeStateStore(accountDataGeneration: LocalPreferencesStore.standard[.accountDataGeneration]),
+            facts: facts
         )
         return staging
     }

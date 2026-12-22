@@ -104,7 +104,7 @@ extension MyHeartCountsStandard: HealthKitConstraint {
         guard try await shouldAcceptHealthKitDelivery else {
             return nil
         }
-        try healthUploadStaging.add(deletedObjects, ofType: sampleType, deletedAfter: deletedAfter)
+        try await healthUploadStaging.add(deletedObjects, ofType: sampleType, deletedAfter: deletedAfter)
         return nil
     }
 }
@@ -140,13 +140,16 @@ extension MyHeartCountsStandard {
         let acceptsHealthKitDelivery: @Sendable () async throws -> Bool
         /// The signed-in participant the observations are attributed to.
         let subject: @Sendable () async throws -> FHIRExchangeSubject
+        /// The study the participant is enrolled in, which observations the app models itself state; `nil` while they aren't
+        /// enrolled.
+        let enrolledStudy: @Sendable () async -> ConversionFacts.Study?
         /// Stages the observations of the HealthKit types MHC models, one row each.
         let staging: HealthUploadStaging
         /// The store an ECG's waveform and symptoms are fetched from.
         let healthKit: HealthKit
         /// The exporter of an upload file's HealthKit samples, fenced to `accountDataGeneration`; called only for a file
         /// that has HealthKit samples.
-        let exporter: @Sendable (_ accountDataGeneration: Int) throws -> HealthKitFHIRExporter
+        let exporter: @Sendable (_ accountDataGeneration: Int) async throws -> HealthKitFHIRExporter
         /// Durably stages one upload file of new observations for `accountDataGeneration`.
         let stageFile: @Sendable (_ file: URL, _ accountDataGeneration: Int) async throws -> Void
         /// Durably stages one `unreadable_` object of new observations for `accountDataGeneration`.
@@ -157,10 +160,6 @@ extension MyHeartCountsStandard {
         var now: @Sendable () -> Date = { .now }
     }
 
-    static let defaultHealthObservationFHIRExtensions: [any FHIRExtensionBuilderProtocol] = [
-        .sampleUploadTimeZone, .mhcStudyRevision, .mhcAppRevision
-    ]
-    
     nonisolated private static let directFirestoreUploadDefaultBatchSize = 100
 
     /// The app's: the signed-in account, the staging, the exporter, and the live health uploads.
@@ -168,6 +167,7 @@ extension MyHeartCountsStandard {
         let firebaseConfiguration = firebaseConfiguration
         let exporterHolder = healthKitExporterHolder
         let managedFileUpload = managedFileUpload
+        let studyManager = studyManager
         return HealthObservationUploadDependencies(
             acceptsHealthKitDelivery: {
                 try await self.shouldAcceptHealthKitDelivery
@@ -175,10 +175,13 @@ extension MyHeartCountsStandard {
             subject: {
                 try await firebaseConfiguration.fhirExchangeSubject
             },
+            enrolledStudy: {
+                await studyManager?.enrolledStudy
+            },
             staging: healthUploadStaging,
             healthKit: healthKit,
             exporter: { accountDataGeneration in
-                try exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration)
+                try await exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration)
             },
             stageFile: { file, accountDataGeneration in
                 try await managedFileUpload.stage(file, category: .liveHealthUpload, accountDataGeneration: accountDataGeneration)
@@ -190,6 +193,11 @@ extension MyHeartCountsStandard {
         )
     }
     
+    /// The extensions of every observation the app models itself, for a participant enrolled in `study`.
+    static func defaultHealthObservationFHIRExtensions(study: ConversionFacts.Study?) -> [any FHIRExtensionBuilderProtocol] {
+        [.sampleUploadTimeZone, .mhcStudyRevision(study), .mhcAppRevision]
+    }
+
     /// Determines how a health observation / resource should be persisted when uploading it to firebase.
     static func uploadStrategy(forSampleType identifier: String) -> HealthObservationUploadStrategy {
         if identifier == TimedWalkingTestResult.sampleTypeIdentifier {
@@ -320,7 +328,8 @@ extension MyHeartCountsStandard {
                 consume observations,
                 at: conversionInstant,
                 recordProvider: .healthKit(dependencies.healthKit),
-                exporter: try exporter(accountDataGeneration)
+                exporter: try await exporter(accountDataGeneration),
+                study: await dependencies.enrolledStudy()
             ) { entry in
                 records.append(HealthUploadBatch.ArchivedRecord(
                     record: try entry.exchangeRecord(),
@@ -362,7 +371,8 @@ extension MyHeartCountsStandard {
                 recordProvider: .healthKit(dependencies.healthKit),
                 exporter: { () throws -> HealthKitFHIRExporter in
                     throw HealthObservationUploadError.unsupportedStrategy
-                }()
+                }(),
+                study: await dependencies.enrolledStudy()
             ) { entry in
                 entries.append(entry)
             }
@@ -455,11 +465,6 @@ extension FHIRExtensionURL {
     static let sampleUploadTimeZone = try! Self( // swiftlint:disable:this force_try
         "https://myheartcounts.stanford.edu/fhir/core/sampleUploadTimeZone"
     )
-    
-    /// Url of a FHIR Extension containing the user's enrollment info uploading a FHIR `Observation`.
-    static let mhcStudyEnrollmentInfo = try! Self( // swiftlint:disable:this force_try
-        "https://myheartcounts.stanford.edu/fhir/StructureDefinition/study-enrollment"
-    )
 }
 
 
@@ -469,29 +474,6 @@ extension FHIRExtensionBuilderProtocol where Self == FHIRExtensionBuilder<Void> 
             let ext = Extension(
                 url: FHIRExtensionURL.sampleUploadTimeZone,
                 value: .string(TimeZone.current.identifier.asFHIRStringPrimitive())
-            )
-            resource.append(extension: ext, behaviour: .replace)
-        }
-    }
-    
-    static var mhcStudyRevision: Self {
-        .init { resource in
-            guard let enrollmentInfo = MyHeartCountsStandard.currentEnrollmentInfo else {
-                return
-            }
-            let extUrl = FHIRExtensionURL.mhcStudyEnrollmentInfo
-            let ext = Extension(
-                extension: [
-                    Extension(
-                        url: extUrl.appending(component: "study-id"),
-                        value: .string(enrollmentInfo.studyId.asFHIRStringPrimitive())
-                    ),
-                    Extension(
-                        url: extUrl.appending(component: "study-revision"),
-                        value: .integer(Int(enrollmentInfo.studyRevision).asFHIRIntegerPrimitive())
-                    )
-                ],
-                url: extUrl
             )
             resource.append(extension: ext, behaviour: .replace)
         }

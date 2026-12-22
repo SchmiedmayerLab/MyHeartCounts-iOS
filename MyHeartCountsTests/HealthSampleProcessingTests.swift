@@ -160,7 +160,7 @@ struct HealthSampleProcessingTests {
             startDate: .now,
             endDate: .now
         )
-        let resource = try sample.resource(issuedDate: nil, extensions: MyHeartCountsStandard.defaultHealthObservationFHIRExtensions)
+        let resource = try sample.resource(issuedDate: nil, extensions: MyHeartCountsStandard.defaultHealthObservationFHIRExtensions(study: nil))
         let observation = try #require(resource.get(if: Observation.self))
         let ext = try #require(observation.extensions(for: FHIRExtensionURL.mhcAppRevision.r4).first)
         func value(ofChild component: String) throws -> ModelsR4.Extension.ValueX {
@@ -273,14 +273,14 @@ struct HealthSampleProcessingTests {
 
 
     @Test
-    func healthUploadStagingDeletionRedeliveryIsIdempotent() throws {
+    func healthUploadStagingDeletionRedeliveryIsIdempotent() async throws {
         let healthUploadStaging = try stagingForTesting()
         let deletedID = UUID()
         let deletion = try HKDeletedObject.make(uuid: deletedID)
         let deletedAfter = Date(timeIntervalSince1970: 1_788_000_000)
 
-        try healthUploadStaging.add([deletion], ofType: SampleType.stepCount, deletedAfter: nil)
-        try healthUploadStaging.add([deletion], ofType: SampleType.stepCount, deletedAfter: deletedAfter)
+        try await healthUploadStaging.add([deletion], ofType: SampleType.stepCount, deletedAfter: nil)
+        try await healthUploadStaging.add([deletion], ofType: SampleType.stepCount, deletedAfter: deletedAfter)
 
         #expect(try healthUploadStaging.fetchCount(of: HealthUploadStaging.PendingDeletionRecord.self) == 1)
         let chunk = try #require(try healthUploadStaging.fetchNextDrainChunk(
@@ -327,7 +327,7 @@ struct HealthSampleProcessingTests {
         #expect(try healthUploadStaging.fetchCount(of: HealthUploadStaging.PendingSampleRecord.self) == 2)
         
         let unmatchedDeletionId = UUID()
-        try healthUploadStaging.add(
+        try await healthUploadStaging.add(
             [
                 try HKDeletedObject.make(uuid: newSamples[0].uuid),
                 try HKDeletedObject.make(uuid: unmatchedDeletionId)
@@ -451,7 +451,8 @@ private func stagingForTesting(
         subject: try FHIRExchangeSubject(identity: BusinessIdentifier(
             system: FHIRExchangeIdentifiers.participant,
             value: "test"
-        ))
+        )),
+        facts: try .testing()
     )
 }
 

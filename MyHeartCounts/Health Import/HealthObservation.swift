@@ -25,12 +25,14 @@ protocol HealthObservation: Sendable { // might want to rename this (@lukas); th
     ///
     /// HealthKit samples go through ``HealthKitFHIRExporter/exportBatch(_:at:using:receive:)`` under the exporter
     /// `exporter` returns; observations the app models itself become the resources they model and never call
-    /// `exporter`, so they upload even while no HealthKit exporter is available.
-    static func export(
+    /// `exporter`, so they upload even while no HealthKit exporter is available. They state `study`, the study the participant
+    /// is enrolled in, which HealthKit samples never evaluate, as their exporter states its own.
+    static func export( // swiftlint:disable:this function_parameter_count
         _ batch: some Collection<Self>,
         at instant: Date,
         recordProvider: HealthKitFHIRExporter.RecordProvider,
-        exporter: @autoclosure () throws -> HealthKitFHIRExporter,
+        exporter: @autoclosure () async throws -> HealthKitFHIRExporter,
+        study: @autoclosure () async throws -> ConversionFacts.Study?,
         receive: (PreparedHealthObservationFHIRPayload.Entry) throws -> Void
     ) async throws -> HealthKitBatchExport
 }
@@ -112,17 +114,18 @@ extension HKSample: HealthObservation {
         Swift::min(startDate, endDate)..<Swift::max(startDate, endDate)
     }
     
-    static func export(
+    static func export( // swiftlint:disable:this function_parameter_count
         _ batch: some Collection<some HKSample>,
         at instant: Date,
         recordProvider: HealthKitFHIRExporter.RecordProvider,
-        exporter: @autoclosure () throws -> HealthKitFHIRExporter,
+        exporter: @autoclosure () async throws -> HealthKitFHIRExporter,
+        study _: @autoclosure () async throws -> ConversionFacts.Study?,
         receive: (PreparedHealthObservationFHIRPayload.Entry) throws -> Void
     ) async throws -> HealthKitBatchExport {
         guard !batch.isEmpty else {
             return .empty
         }
-        let exporter = try exporter()
+        let exporter = try await exporter()
         return try await HealthKitExportLog.record(.live, samples: HealthKitExportLog.counts(batch), exporter: exporter) {
             try await exporter.exportBatch(batch, at: instant, recordProvider: recordProvider, receive: receive)
         }
@@ -142,11 +145,12 @@ extension TimedWalkingTestResult: SelfModelledHealthObservation {
 // MARK: Conversion
 
 extension SelfModelledHealthObservation {
-    static func export(
+    static func export( // swiftlint:disable:this function_parameter_count
         _ batch: some Collection<Self>,
         at instant: Date,
         recordProvider _: HealthKitFHIRExporter.RecordProvider,
-        exporter _: @autoclosure () throws -> HealthKitFHIRExporter,
+        exporter _: @autoclosure () async throws -> HealthKitFHIRExporter,
+        study: @autoclosure () async throws -> ConversionFacts.Study?,
         receive: (PreparedHealthObservationFHIRPayload.Entry) throws -> Void
     ) async throws -> HealthKitBatchExport {
         guard !batch.isEmpty else {
@@ -154,26 +158,30 @@ extension SelfModelledHealthObservation {
         }
         // Once per batch, not per observation: creating FHIR date/time primitives from a `Date` was measured to be expensive.
         let issuedAt = try FHIRPrimitive<ModelsR4.Instant>(.init(date: instant, timeZone: .current))
+        let study = try await study()
         for observation in batch {
             try Swift::Task.checkCancellation()
-            try receive(try observation.fhirEntry(issuedAt: issuedAt))
+            try receive(try observation.fhirEntry(issuedAt: issuedAt, study: study))
         }
         return .empty
     }
 
-    /// The resource this observation models, issued at `instant` and carrying MHC's default extensions.
-    private func fhirResource(issuedAt: FHIRPrimitive<ModelsR4.Instant>) throws -> AnyEncodable {
+    /// The resource this observation models, issued at `issuedAt` and carrying MHC's default extensions, which state `study`.
+    private func fhirResource(issuedAt: FHIRPrimitive<ModelsR4.Instant>, study: ConversionFacts.Study?) throws -> AnyEncodable {
         let resourceProxy = try resource(
             issuedDate: issuedAt,
-            extensions: MyHeartCountsStandard.defaultHealthObservationFHIRExtensions
+            extensions: MyHeartCountsStandard.defaultHealthObservationFHIRExtensions(study: study)
         )
         return AnyEncodable(FHIRResource(resourceProxy.get()).encodableUnderlyingResource)
     }
 
-    /// ``fhirResource(issuedAt:)`` as an upload entry.
-    private func fhirEntry(issuedAt: FHIRPrimitive<ModelsR4.Instant>) throws -> PreparedHealthObservationFHIRPayload.Entry {
+    /// ``fhirResource(issuedAt:study:)`` as an upload entry.
+    private func fhirEntry(
+        issuedAt: FHIRPrimitive<ModelsR4.Instant>,
+        study: ConversionFacts.Study?
+    ) throws -> PreparedHealthObservationFHIRPayload.Entry {
         PreparedHealthObservationFHIRPayload.Entry(
-            content: .resource(try fhirResource(issuedAt: issuedAt)),
+            content: .resource(try fhirResource(issuedAt: issuedAt, study: study)),
             sourceID: id,
             sourceTypeIdentifier: sampleTypeIdentifier
         )
