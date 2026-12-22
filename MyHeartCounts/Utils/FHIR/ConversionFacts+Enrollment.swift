@@ -25,21 +25,6 @@ extension StudyManager {
 }
 
 
-extension ConversionFacts {
-    /// The facts as they stand right now, for the records about to be converted, stating the study `studyManager` has the
-    /// participant enrolled in.
-    ///
-    /// - throws: ``FHIRExchangeStateError/missingStudyEnrollment`` when there is none to state. Nothing may be converted then, so
-    ///     that the data is delivered again.
-    static func current(enrolledIn studyManager: StudyManager?) async throws -> Self {
-        guard let study = await studyManager?.enrolledStudy else {
-            throw FHIRExchangeStateError.missingStudyEnrollment
-        }
-        return try await current(stating: study)
-    }
-}
-
-
 // MARK: FHIR Observation Metadata
 
 extension FHIRExtensionURL {

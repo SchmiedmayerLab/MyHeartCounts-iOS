@@ -60,8 +60,8 @@ enum FHIRExchangeStateError: Error, Equatable {
     case unsupportedSchemaVersion(UInt)
     case staleAccountGeneration(captured: Int, current: Int)
     case corruptIdentitySecret
-    /// The participant isn't enrolled in a study a record could state; the batch fails before its source cursor commits and is
-    /// redelivered.
+    /// There is no enrollment whose study the records of a HealthKit or SensorKit batch could state; the batch fails before its
+    /// source cursor commits and is redelivered.
     case missingStudyEnrollment
 }
 

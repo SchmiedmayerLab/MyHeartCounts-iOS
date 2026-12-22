@@ -28,6 +28,16 @@ final class HealthKitExporterHolder: Module, DefaultInitializable, @unchecked Se
         let exporter: HealthKitFHIRExporter
         let subject: FHIRExchangeSubject
         let facts: ConversionFacts
+
+        /// This, if it states a study.
+        ///
+        /// - throws: ``FHIRExchangeStateError/missingStudyEnrollment`` otherwise.
+        func requiringStudy() throws -> Self {
+            guard facts.study != nil else {
+                throw FHIRExchangeStateError.missingStudyEnrollment
+            }
+            return self
+        }
     }
 
     /// Whom an exporter converts for, and where their study enrollment and the identity secret are read from.
@@ -60,13 +70,14 @@ final class HealthKitExporterHolder: Module, DefaultInitializable, @unchecked Se
 
     /// The exporter and subject of a batch captured under `accountDataGeneration`, for the enrollment as it stands right now.
     ///
-    /// - throws: ``FHIRExchangeStateError/missingStudyEnrollment`` while the participant isn't enrolled, the account's error while
-    ///     none is signed in, and ``FHIRExchangeDestinationError/accountChanged`` for a batch of another account generation, so a
-    ///     batch captured before a logout never exports under the next account. The batch then converts nothing, and is delivered
-    ///     again.
+    /// It states no study while the participant isn't enrolled. Only what they enter before that may be converted so; what
+    /// HealthKit delivers again takes ``healthKitExporter(forBatchOf:)``.
+    ///
+    /// - throws: The account's error while none is signed in, and ``FHIRExchangeDestinationError/accountChanged`` for a batch of
+    ///     another account generation, so a batch captured before a logout never exports under the next account.
     func current(forBatchOf accountDataGeneration: Int) async throws -> Current {
         let participant = try await participant(accountDataGeneration: accountDataGeneration)
-        let facts = try await ConversionFacts.current(enrolledIn: participant.studyManager)
+        let facts = try await ConversionFacts.current(study: await participant.studyManager?.enrolledStudy)
         // After reading the account: a logout since the batch was captured must not have it converted for the next one.
         try FHIRExchangeDestination.validateWrites(for: accountDataGeneration)
         return try kept.withLock { kept in
@@ -83,9 +94,13 @@ final class HealthKitExporterHolder: Module, DefaultInitializable, @unchecked Se
         }
     }
 
-    /// The exporter of a batch captured under `accountDataGeneration`; see ``current(forBatchOf:)``.
+    /// The exporter of a batch HealthKit delivers again if it fails, captured under `accountDataGeneration`; it always states a
+    /// study.
+    ///
+    /// - throws: ``FHIRExchangeStateError/missingStudyEnrollment`` when there is no enrollment to state, and as
+    ///     ``current(forBatchOf:)`` does.
     func healthKitExporter(forBatchOf accountDataGeneration: Int) async throws -> HealthKitFHIRExporter {
-        try await current(forBatchOf: accountDataGeneration).exporter
+        try await current(forBatchOf: accountDataGeneration).requiringStudy().exporter
     }
 
     private func participant(accountDataGeneration: Int) async throws -> Participant {

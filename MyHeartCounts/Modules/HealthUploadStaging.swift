@@ -183,7 +183,12 @@ extension HealthUploadStaging {
         }
         var pendingSamples: [PendingSampleRecord] = []
         pendingSamples.reserveCapacity(Self.databaseWriteChunkSize)
-        let current = try await stagingExporter(accountDataGeneration: writeContext.accountDataGeneration)
+        var current = try await stagingExporter(accountDataGeneration: writeContext.accountDataGeneration)
+        // HealthKit delivers its samples again. A value the participant entered in MHC comes only once, also before they enroll
+        // (the height and weight in the onboarding), so it is staged without a study rather than lost.
+        if !(Observations.Element.self is UnsavedHealthKitSample.Type) {
+            current = try current.requiringStudy()
+        }
         _ = try await Observations.Element.export(
             consume samples,
             at: ingestionTimestamp,

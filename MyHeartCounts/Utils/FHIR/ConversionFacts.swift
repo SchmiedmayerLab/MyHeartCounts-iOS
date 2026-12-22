@@ -29,7 +29,7 @@ struct ConversionFacts: Codable, Equatable, Sendable {
     let hostModel: String?
     let hostName: String?
     let hostManufacturer: String?
-    /// The study the participant is enrolled in; `nil` only in facts an earlier build persisted with a SensorKit batch.
+    /// The study the participant is enrolled in; `nil` while they aren't enrolled.
     let study: Study?
 
     init(application: ApplicationDevice, host: HostDevice, study: Study?) {
@@ -47,8 +47,9 @@ struct ConversionFacts: Codable, Equatable, Sendable {
         self.study = study
     }
 
-    /// The application and host facts as they stand right now, and `study`.
-    static func current(stating study: Study) async throws -> Self {
+    /// The facts as they stand right now, for the records about to be converted: the application's, the host's, and `study`, which
+    /// the caller reads from `StudyManager.enrolledStudy`.
+    static func current(study: Study?) async throws -> Self {
         Self(
             application: try ApplicationDevice(bundle: .main),
             host: try await .currentWithUIDeviceFacts(),

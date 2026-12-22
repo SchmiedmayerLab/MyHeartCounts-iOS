@@ -146,13 +146,12 @@ struct StudyLinkTests {
         try expectLinks(to: linkedStudy(revision: 1), in: try await export(through: path))
     }
 
-    /// The first enrollment: an exporter was asked for at the login already, and the first batch arrives as soon as the enrollment
-    /// is stored, before the rest of the enrolling is done.
+    /// The first enrollment: an exporter without a study is in use since the onboarding, and the first batch arrives as soon as the
+    /// enrollment is stored, before the rest of the enrolling is done.
     @Test(arguments: Path.allCases)
     func aBatchRightAfterEnrollingLinksTheStudy(path: Path) async throws {
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            _ = try await holder.current(forBatchOf: LocalPreferencesStore.standard[.accountDataGeneration])
-        }
+        let onboarding = try await holder.current(forBatchOf: LocalPreferencesStore.standard[.accountDataGeneration])
+        #expect(onboarding.facts.study == nil)
         try await enrollment.enroll()
         try expectLinks(to: linkedStudy(revision: 1), in: try await export(through: path))
     }
@@ -164,6 +163,25 @@ struct StudyLinkTests {
         try expectLinks(to: linkedStudy(revision: 1), in: try await export(through: path))
         try await enrollment.update(toRevision: 2)
         try expectLinks(to: linkedStudy(revision: 2), in: try await export(through: path))
+    }
+
+    /// A value entered in MHC and not saved to the Health app comes only once, so it is staged also before the participant enrolls,
+    /// as the height and weight in the onboarding are. It links the study as soon as there is one.
+    @Test
+    func anEntryBeforeEnrollingIsStagedWithoutAStudy() async throws {
+        let staging = await HealthUploadStaging.staging(over: holder)
+        func stagedLinks(ofEntry index: Int) async throws -> [MyHeartCounts::ConversionFacts.Study?] {
+            try await MyHeartCountsStandard.uploadHealthObservations(
+                [UnsavedHealthKitSample(ExchangeHarness.steps(index))],
+                accountDataGeneration: LocalPreferencesStore.standard[.accountDataGeneration],
+                uploadStrategy: nil,
+                through: dependencies(staging: staging, files: StagedUploadFiles())
+            )
+            return try staging.drainStagedSamples().values.flatMap(Self.linkedStudies)
+        }
+        #expect(try await stagedLinks(ofEntry: 0) == [nil])
+        try await enrollment.enroll()
+        #expect(try await stagedLinks(ofEntry: 1) == [linkedStudy(revision: 1)])
     }
 
     /// Signed in without an enrollment, a live delivery is still consumed without staging anything.
@@ -182,19 +200,14 @@ struct StudyLinkTests {
         }
     }
 
-    /// New facts always state the study; without one there are none.
+    /// The study is read from the enrollment as it stands.
     @Test
-    func currentFactsStateTheEnrollment() async throws {
-        let studyManager = enrollment.studyManager
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            _ = try await MyHeartCounts::ConversionFacts.current(enrolledIn: nil)
-        }
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            _ = try await MyHeartCounts::ConversionFacts.current(enrolledIn: studyManager)
-        }
+    func theEnrolledStudyIsTheEnrollmentsOwn() async throws {
+        #expect(await enrollment.studyManager.enrolledStudy == nil)
         try await enrollment.enroll(revision: 3)
-        let facts = try await MyHeartCounts::ConversionFacts.current(enrolledIn: studyManager)
-        #expect(facts.study == .init(id: enrollment.studyID.uuidString, revision: 3))
+        #expect(await enrollment.studyManager.enrolledStudy == .init(id: enrollment.studyID.uuidString, revision: 3))
+        try await enrollment.leave()
+        #expect(await enrollment.studyManager.enrolledStudy == nil)
     }
 
     /// A SensorKit batch first published without a study, by a build that could, keeps stating none until it is acknowledged: a

@@ -178,7 +178,7 @@ extension MyHeartCountsStandard {
             try submission.destination.validateCurrentAccount()
             let exporter = try fhirExchangeStateStore(
                 accountDataGeneration: submission.destination.accountDataGeneration
-            ).questionnaireExporter(subject: submission.subject, facts: try await .current(enrolledIn: studyManager))
+            ).questionnaireExporter(subject: submission.subject, facts: try await .current(study: await studyManager.enrolledStudy))
             guard let samples = try await Self.healthKitSamples(extractedFrom: response, answering: questionnaire, through: exporter) else {
                 // A survey that measures nothing is the common case, not an error.
                 return

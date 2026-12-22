@@ -69,26 +69,26 @@ struct HealthKitExporterHolderTests {
         return staged
     }
 
-    /// Without an enrollment there is no exporter: before the participant enrolls, after they left, and while no study manager is
-    /// loaded.
+    /// Without an enrollment there is no exporter for what HealthKit delivers, and the one for the participant's own entries states
+    /// no study: before the participant enrolls, after they left, and while no study manager is loaded.
     @Test
-    func aParticipantWhoIsNotEnrolledHasNoExporter() async throws {
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            _ = try await holder.current(forBatchOf: Self.generation())
+    func withoutAnEnrollmentHealthKitDeliveriesHaveNoExporter() async throws {
+        func expectNoStudy() async throws {
+            #expect(try await holder.current(forBatchOf: Self.generation()).facts.study == nil)
+            await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
+                _ = try await holder.healthKitExporter(forBatchOf: Self.generation())
+            }
         }
+        try await expectNoStudy()
 
         try await enrollment.enroll()
-        _ = try await holder.current(forBatchOf: Self.generation())
+        _ = try await holder.healthKitExporter(forBatchOf: Self.generation())
         try await enrollment.leave()
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            _ = try await holder.healthKitExporter(forBatchOf: Self.generation())
-        }
+        try await expectNoStudy()
 
         try await enrollment.enroll()
         holder.testing?.studyManager = nil
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            _ = try await holder.current(forBatchOf: Self.generation())
-        }
+        try await expectNoStudy()
     }
 
     /// The exporter is kept from batch to batch, and replaced once the enrollment or the account is another.
@@ -125,14 +125,12 @@ struct HealthKitExporterHolderTests {
         }
     }
 
-    /// Without an exporter a delivery stages nothing and throws, which keeps its anchor, so it is delivered again.
+    /// Without a study to state, HealthKit's samples aren't staged, and the delivery throws, which keeps its anchor, so it is
+    /// delivered again.
     @Test
-    func deliveryWithoutAnExporterStagesNothing() async throws {
+    func aDeliveryWithoutAStudyToStateStagesNothing() async throws {
         let staging = await HealthUploadStaging.staging(over: holder)
 
-        await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
-            try await Self.deleteSample(in: staging)
-        }
         await #expect(throws: FHIRExchangeStateError.missingStudyEnrollment) {
             try await staging.add([ExchangeHarness.steps(0)])
         }

@@ -197,7 +197,11 @@ extension MyHeartCountsStandard {
             stateStore: fhirExchangeStateStore(accountDataGeneration: accountDataGeneration),
             uploader: .fileUpload(managedFileUpload),
             currentFacts: {
-                try await .current(enrolledIn: studyManager)
+                // The batch then stays pending, and is delivered again.
+                guard let study = await studyManager?.enrolledStudy else {
+                    throw FHIRExchangeStateError.missingStudyEnrollment
+                }
+                return try await .current(study: study)
             }
         )
     }
