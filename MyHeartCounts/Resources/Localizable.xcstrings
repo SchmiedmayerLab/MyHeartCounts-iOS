@@ -11414,6 +11414,16 @@
         }
       }
     },
+    "The previous account's data couldn't be removed from this device. Please try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron eliminar los datos de la cuenta anterior de este dispositivo. Inténtelo de nuevo."
+          }
+        }
+      }
+    },
     "The test was cancelled" : {
       "localizations" : {
         "en-GB" : {

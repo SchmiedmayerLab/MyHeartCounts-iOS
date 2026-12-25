@@ -16,7 +16,7 @@ import Testing
 
 
 /// Account preferences of the test's own, set by the test.
-private final class TestAccountPreferences: Sendable {
+final class TestAccountPreferences: Sendable {
     private let suiteName = "edu.stanford.MyHeartCounts.unitTests.accountCleanup.\(UUID().uuidString)"
     let store: LocalPreferencesStore
 
@@ -85,6 +85,67 @@ struct AccountDataCleanupTests {
         try await clearAccountData([.init("failing data") {}])
         #expect(!preferences.store[.pendingAccountDataCleanupRequired])
         try validateWrites(for: 1)
+    }
+
+    /// A logout during a cleanup needs a cleanup of its own: the running one doesn't end it, although each of its steps succeeded.
+    @Test
+    func aLogoutDuringACleanupKeepsTheCleanupPending() async throws {
+        preferences.logOut(rotatingTo: 1)
+        await #expect(throws: (any Error).self) {
+            try await clearAccountData([.init("data") { preferences.logOut(rotatingTo: 2) }])
+        }
+        #expect(preferences.store[.pendingAccountDataCleanupRequired])
+
+        try await clearAccountData([.init("data") {}])
+        #expect(!preferences.store[.pendingAccountDataCleanupRequired])
+        try validateWrites(for: 2)
+    }
+
+    /// The logout, the next login and the next enrollment can overlap. The later ones wait for the cleanup that is running, and don't
+    /// start another one, which would remove what they are about to create.
+    @Test
+    func overlappingCallersShareOneCleanup() async throws {
+        let standard = MyHeartCountsStandard()
+        let store = preferences.store
+        preferences.logOut(rotatingTo: 1)
+        let (canFinish, finish) = AsyncStream.makeStream(of: Void.self)
+        let (didStart, start) = AsyncStream.makeStream(of: Void.self)
+        async let logout: Void = standard.runAccountDataCleanup(preferences: store) {
+            start.finish()
+            for await _ in canFinish {}
+            store[.pendingAccountDataCleanupRequired] = false
+        }
+        for await _ in didStart {}
+        async let enrollment: Bool = {
+            try await standard.runAccountDataCleanup(preferences: store) {
+                Issue.record("The cleanup ran again")
+            }
+            return store[.pendingAccountDataCleanupRequired]
+        }()
+        try await Task.sleep(for: .milliseconds(50))
+        finish.finish()
+        #expect(try await !enrollment)
+        try await logout
+    }
+
+    /// A cleanup that failed is repeated by the next caller, and one that succeeded isn't.
+    @Test
+    func theNextCallerRepeatsAFailedCleanup() async throws {
+        let standard = MyHeartCountsStandard()
+        let store = preferences.store
+        preferences.logOut(rotatingTo: 1)
+        await #expect(throws: StepFailure.self) {
+            try await standard.runAccountDataCleanup(preferences: store) {
+                throw StepFailure()
+            }
+        }
+        try await standard.runAccountDataCleanup(preferences: store) {
+            store[.pendingAccountDataCleanupRequired] = false
+        }
+        #expect(!store[.pendingAccountDataCleanupRequired])
+        try await standard.runAccountDataCleanup(preferences: store) {
+            Issue.record("The cleanup ran again")
+        }
     }
 
     /// Any failing step keeps cleanup pending, and every step after it runs all the same: a row that records no subject and

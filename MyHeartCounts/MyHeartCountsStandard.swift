@@ -57,6 +57,9 @@ actor MyHeartCountsStandard: Standard, EnvironmentAccessible, AccountNotifyConst
     @Application(\.registerRemoteNotifications) private var registerRemoteNotifications
     // swiftlint:disable attributes
 
+    /// The cleanup of the previous account's data that is currently running; see ``runAccountDataCleanup(preferences:_:)``.
+    var runningAccountDataCleanup: Swift::Task<Void, any Error>?
+
     init() {}
 
     /// Resolves returning accounts before enrollment and validates their variant thereafter.
@@ -103,6 +106,11 @@ actor MyHeartCountsStandard: Standard, EnvironmentAccessible, AccountNotifyConst
     }
     
     func enroll(in studyBundle: StudyBundle) async throws {
+        try? await finishAccountDataCleanup()
+        guard !LocalPreferencesStore.standard[.pendingUnenrollmentRequired] else {
+            // The study manager would take the previous account's enrollment for this one's, and the next cleanup would remove it.
+            throw PendingAccountDataCleanupError.failed
+        }
         guard let account, await account.signedIn, let studyManager else {
             throw NSError(mhcErrorCode: .unspecified, localizedDescription: "Missing Account / StudyManager")
         }
@@ -170,17 +178,20 @@ actor MyHeartCountsStandard: Standard, EnvironmentAccessible, AccountNotifyConst
         let logger = logger
         switch event {
         case .didAssociate(let details):
+            // Before the variant is validated: an enrollment left over from the previous account keeps that account's variant.
+            var didCleanUp = true
+            do {
+                try await finishAccountDataCleanup()
+            } catch {
+                logger.error("Unable to finish cleanup from the previous account: \(error)")
+                didCleanUp = false
+            }
             guard await validateAccountStudyVariant() else {
                 return
             }
             logger.notice("account was associated (account id: \(details.accountId))")
-            if LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired] {
-                do {
-                    try await clearPendingAccountData()
-                } catch {
-                    logger.error("Unable to finish cleanup from the previous account: \(error)")
-                    return
-                }
+            guard didCleanUp else {
+                return
             }
             await managedFileUpload.resumePendingUploads()
             Swift::Task {
@@ -243,8 +254,12 @@ extension MyHeartCountsStandard {
 
 
 extension MyHeartCountsStandard {
-    private enum PendingAccountDataCleanupError: Error {
+    private enum PendingAccountDataCleanupError: LocalizedError {
         case failed
+
+        var errorDescription: String? {
+            String(localized: "The previous account's data couldn't be removed from this device. Please try again.")
+        }
     }
 
     private enum LogoutCleanupContext {
@@ -257,13 +272,17 @@ extension MyHeartCountsStandard {
     
     @MainActor
     private func performLogoutCleanup(context: LogoutCleanupContext) async throws {
-        await logger.notice("performing logout cleanup")
         // bump the generation here as well (not just in willLogOut): account deletion and SDK-forced sign-outs
         // never go through willLogOut, and an in-flight upload task holding the old generation must not be able
         // to write into the freshly cleared staging state once the cleanup below completes.
         // (flag first, then bump: a concurrent reader that snapshots the new generation must never see the flag still unset.)
         LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired] = true
+        // unlike in willLogOut, the account is gone by now, so its enrollment has to go as well.
+        LocalPreferencesStore.standard[.pendingUnenrollmentRequired] = true
         LocalPreferencesStore.standard[.accountDataGeneration] += 1
+        LocalPreferencesStore.standard[.rejectedHomeTabPromptedActions] = nil
+        LocalPreferencesStore.standard[.studyActivationDate] = nil
+        await logger.notice("performing logout cleanup")
         // Account deletion and forced sign-outs bypass the achievement teardown in willLogOut.
         await achievementsManager?.disassociateFromAccount()
         switch context {
@@ -280,12 +299,11 @@ extension MyHeartCountsStandard {
         // if the user wants to switch to a different region, the easiest approach currently is to just kill and relaunch the app.
         var cleanupFailed = false
         do {
-            try await clearPendingAccountData()
+            try await finishAccountDataCleanup()
         } catch {
             cleanupFailed = true
             await logger.error("Local account-data cleanup remains pending: \(error)")
         }
-        await resetLocalStudyState()
         switch context {
         case .explicitUserLogoutEvent:
             await finishExplicitLogout()
@@ -297,41 +315,6 @@ extension MyHeartCountsStandard {
         guard !cleanupFailed else {
             throw PendingAccountDataCleanupError.failed
         }
-    }
-
-    @MainActor
-    private func resetLocalStudyState() async {
-        LocalPreferencesStore.standard[.rejectedHomeTabPromptedActions] = nil
-        LocalPreferencesStore.standard[.studyActivationDate] = nil
-        let studyManager = await studyManager
-        _ = await Swift::Task { @MainActor in
-            guard let studyManager else {
-                return
-            }
-            let enrollments: [StudyEnrollment]
-            do {
-                enrollments = try studyManager.studyEnrollments
-            } catch {
-                // the enrollment might still exist, so its configuration stays as well. The next launch cleans up again.
-                await logger.error("Unable to fetch the study enrollments: \(error)")
-                return
-            }
-            var didUnenroll = true
-            // there should only ever be one enrollment (the MHC one)
-            for enrollment in enrollments {
-                do {
-                    await logger.notice("unenrolling from study.")
-                    try await studyManager.unenroll(from: enrollment)
-                } catch {
-                    didUnenroll = false
-                    await logger.error("Error unenrolling from study: \(error)")
-                }
-            }
-            // if the unenrolling worked, a failed fetch must not keep the configuration: the next account would get its study variant.
-            if didUnenroll || (try? studyManager.studyEnrollments.isEmpty) == true {
-                DeferredConfigLoading.clearEnrolledConfiguration()
-            }
-        }.result
     }
 
     @MainActor
@@ -365,6 +348,13 @@ extension MyHeartCountsStandard {
         }
     }
 
+    /// Finishes the cleanup of the previous account's data, if one is pending.
+    private func finishAccountDataCleanup() async throws {
+        try await runAccountDataCleanup {
+            try await self.clearPendingAccountData()
+        }
+    }
+
     private func clearPendingAccountData() async throws {
         await healthUploadStagingUploader.cancelAndWaitForQuiescence()
         await sensorKitFetcher.cancelAllActiveCollection()
@@ -389,6 +379,9 @@ extension MyHeartCountsStandard {
                 },
                 AccountDataCleanupStep("clinical record permission tracking") {
                     await self.clinicalRecordPermissions.resetTracking()
+                },
+                AccountDataCleanupStep("study enrollment") {
+                    try await Self.finishPendingUnenrollment(from: self.studyManager, preferences: .standard)
                 }
             ],
             preferences: .standard,
@@ -414,12 +407,13 @@ extension MyHeartCountsStandard {
     /// the pending cleanup only when all of them succeeded.
     ///
     /// While a step fails, cleanup stays pending, so the account fence keeps refusing every staged write until a later
-    /// cleanup succeeds.
+    /// cleanup succeeds. It also stays pending if another logout happened meanwhile, which needs a cleanup of its own.
     static func clearAccountData(
         _ steps: [AccountDataCleanupStep],
         preferences: LocalPreferencesStore,
         logger: Logger
     ) async throws {
+        let accountDataGeneration = preferences[.accountDataGeneration]
         var allSucceeded = true
         for step in steps {
             do {
@@ -429,9 +423,12 @@ extension MyHeartCountsStandard {
                 allSucceeded = false
             }
         }
-        guard allSucceeded else {
-            throw PendingAccountDataCleanupError.failed
+        // On the main actor, where a logout marks its cleanup as pending, so that this can't undo that.
+        try await MainActor.run {
+            guard allSucceeded, preferences[.accountDataGeneration] == accountDataGeneration else {
+                throw PendingAccountDataCleanupError.failed
+            }
+            preferences[.pendingAccountDataCleanupRequired] = false
         }
-        preferences[.pendingAccountDataCleanupRequired] = false
     }
 }

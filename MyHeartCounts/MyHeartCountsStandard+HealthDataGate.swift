@@ -37,9 +37,7 @@ extension MyHeartCountsStandard {
     /// can't be fetched.
     var shouldAcceptHealthKitDelivery: Bool {
         get async throws {
-            guard !LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired],
-                  let account,
-                  let studyManager else {
+            guard let account, let studyManager else {
                 throw HealthObservationUploadError.healthDataCollectionUnavailable
             }
             return try await MainActor.run {
@@ -50,11 +48,15 @@ extension MyHeartCountsStandard {
 
     /// Whether the participant is enrolled, which decides if a live HealthKit delivery is staged or consumed.
     ///
-    /// - throws: While nobody is signed in, or if the enrollments can't be fetched: neither means that the participant left the
-    ///     study, so the delivery must not be consumed.
+    /// - throws: While nobody is signed in, while the cleanup after a logout is pending, or if the enrollments can't be fetched:
+    ///     none of these means that the participant left the study, so the delivery must not be consumed.
     @MainActor
-    static func shouldAcceptHealthKitDelivery(signedIn: Bool, studyManager: StudyManager) throws -> Bool {
-        guard signedIn else {
+    static func shouldAcceptHealthKitDelivery(
+        signedIn: Bool,
+        studyManager: StudyManager,
+        preferences: LocalPreferencesStore = .standard
+    ) throws -> Bool {
+        guard signedIn, !preferences[.pendingAccountDataCleanupRequired] else {
             throw HealthObservationUploadError.healthDataCollectionUnavailable
         }
         return try !studyManager.studyEnrollments.isEmpty

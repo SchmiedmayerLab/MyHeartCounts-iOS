@@ -59,22 +59,37 @@ final class TestEnrollment {
 
     func leave() throws {
         for enrollment in try studyManager.studyEnrollments {
-            studyManager.modelContext.delete(enrollment)
+            try remove(enrollment)
         }
+    }
+
+    /// Removes a stored enrollment, as the last step of `StudyManager.unenroll(from:)` does.
+    func remove(_ enrollment: GroveStudy::StudyEnrollment) throws {
+        studyManager.modelContext.delete(enrollment)
         try studyManager.modelContext.save()
     }
 
-    /// Makes every further fetch of the enrollments fail, by dropping their table behind SwiftData's back.
+    /// Makes every fetch and every save of the enrollments fail until ``repairStore()``, by renaming their table behind SwiftData's
+    /// back.
     func breakStore() throws {
+        try execute("ALTER TABLE ZSTUDYENROLLMENT RENAME TO UNREACHABLE")
+        #expect(throws: (any Error).self) {
+            try studyManager.studyEnrollments
+        }
+    }
+
+    /// Undoes ``breakStore()``: the enrollments are there again, as they were last saved.
+    func repairStore() throws {
+        try execute("ALTER TABLE UNREACHABLE RENAME TO ZSTUDYENROLLMENT")
+    }
+
+    private func execute(_ statement: String) throws {
         var database: OpaquePointer?
         defer {
             sqlite3_close(database)
         }
         try #require(sqlite3_open(storeURL.path(percentEncoded: false), &database) == SQLITE_OK)
-        try #require(sqlite3_exec(database, "DROP TABLE ZSTUDYENROLLMENT", nil, nil, nil) == SQLITE_OK)
-        #expect(throws: (any Error).self) {
-            try studyManager.studyEnrollments
-        }
+        try #require(sqlite3_exec(database, statement, nil, nil, nil) == SQLITE_OK)
     }
 
     /// An enrollment copies its study bundle into the app's container, where no test needs it.

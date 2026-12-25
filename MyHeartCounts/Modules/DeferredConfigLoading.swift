@@ -517,8 +517,7 @@ extension DeferredConfigLoading {
 
     /// Clears the saved selection after the local enrollment has been removed.
     @MainActor
-    static func clearEnrolledConfiguration() {
-        let prefs = LocalPreferencesStore.standard
+    static func clearEnrolledConfiguration(in prefs: LocalPreferencesStore) {
         prefs[.enrolledFirebaseConfig] = nil
         prefs[.enrolledStudyVariant] = nil
     }

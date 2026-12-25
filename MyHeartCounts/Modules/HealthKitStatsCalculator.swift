@@ -201,6 +201,11 @@ final class HealthKitStatsCalculator: ServiceModule, EnvironmentAccessible, @unc
             logger.error("no accountId")
             return
         }
+        // As for all other health data. The calculator starts again when the participant enrolls, and at the next launch.
+        guard !LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired] else {
+            logger.notice("Not calculating stats while cleanup from the previous account is pending")
+            return
+        }
         guard let enrollmentDate = await account.details?.dateOfEnrollment, enrollmentDate < .now else {
             logger.error("no enrollment date")
             return

@@ -73,6 +73,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Fixed Health data being skipped if the app briefly couldn't read whether the participant is in the study. It's now processed again later.
 - SensorKit ECGs whose lead or recording frequency changes partway now upload as separate recordings.
 - Surveys: tapping anywhere in the row of a number question now selects its field, and the Submit button stays below the keyboard.
+- If the app can't fully remove the previous participant from the study at logout, it now does so before the next account can join, and collects no Health data until then.
 
 
 ## 4.0.7 (2026-08-08)
