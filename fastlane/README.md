@@ -29,7 +29,7 @@ Build and Test UI Tests
 [bundle exec] fastlane ios screenshots
 ```
 
-Screenshots
+Capture the App Store and README screenshots
 
 ### ios build
 
