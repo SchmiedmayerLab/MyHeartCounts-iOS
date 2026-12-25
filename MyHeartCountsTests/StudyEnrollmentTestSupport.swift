@@ -11,18 +11,30 @@ import GroveLocalization
 @testable import GroveStudy
 import GroveStudyDefinition
 @testable import MyHeartCounts
+import SQLite3
 import SwiftData
+import Testing
 import UniformTypeIdentifiers
 
 
-/// A participant's study enrollment, read as the app reads its own: from a `StudyManager`, here one in memory.
+/// A participant's study enrollment, read as the app reads its own: from a `StudyManager`, here one with a store of its own in a
+/// temporary directory.
 ///
 /// Nothing may configure the study manager: it would start HealthKit collection, and remove the study bundles of every enrollment
 /// it doesn't know from the app's container.
 @MainActor
-struct TestEnrollment {
-    let studyManager = StudyManager(persistence: .inMemory)
+final class TestEnrollment {
+    let studyManager: StudyManager
     let studyID = UUID()
+    private let storeDirectory: URL
+    private let storeURL: URL
+
+    nonisolated init() throws {
+        storeDirectory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        storeURL = storeDirectory.appending(path: "GroveStudy.sqlite", directoryHint: .notDirectory)
+        try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+        studyManager = StudyManager(modelConfiguration: ModelConfiguration(schema: StudyManager.modelSchema, url: storeURL))
+    }
 
     /// Stores an enrollment in `revision` of the study, as the first step of `StudyManager.enroll(in:enrollmentDate:)` does.
     func enroll(revision: UInt = 1) throws {
@@ -37,7 +49,7 @@ struct TestEnrollment {
     /// Moves the enrollment on to `revision` of the study, as `StudyManager.informAboutStudies(_:)` does.
     func update(toRevision revision: UInt) throws {
         try withStudyBundle(revision: revision) { studyBundle in
-            for enrollment in studyManager.studyEnrollments {
+            for enrollment in try studyManager.studyEnrollments {
                 try enrollment.updateStudyBundle(studyBundle)
                 try studyManager.modelContext.save()
                 try removeStudyBundleCopy(of: enrollment)
@@ -46,10 +58,23 @@ struct TestEnrollment {
     }
 
     func leave() throws {
-        for enrollment in studyManager.studyEnrollments {
+        for enrollment in try studyManager.studyEnrollments {
             studyManager.modelContext.delete(enrollment)
         }
         try studyManager.modelContext.save()
+    }
+
+    /// Makes every further fetch of the enrollments fail, by dropping their table behind SwiftData's back.
+    func breakStore() throws {
+        var database: OpaquePointer?
+        defer {
+            sqlite3_close(database)
+        }
+        try #require(sqlite3_open(storeURL.path(percentEncoded: false), &database) == SQLITE_OK)
+        try #require(sqlite3_exec(database, "DROP TABLE ZSTUDYENROLLMENT", nil, nil, nil) == SQLITE_OK)
+        #expect(throws: (any Error).self) {
+            try studyManager.studyEnrollments
+        }
     }
 
     /// An enrollment copies its study bundle into the app's container, where no test needs it.
@@ -78,5 +103,9 @@ struct TestEnrollment {
             ),
             files: []
         ))
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: storeDirectory)
     }
 }

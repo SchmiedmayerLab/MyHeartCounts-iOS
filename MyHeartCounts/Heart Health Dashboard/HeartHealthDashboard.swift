@@ -338,12 +338,12 @@ private struct HealthDashboardQuestionnaireView: View {
     private func loadQuestionnaire() {
         switch source {
         case .studyBundle(let questionnaireName):
-            guard let studyBundle = studyManager.studyEnrollments.first?.studyBundle,
-                  let fhirQuestionnaire = studyBundle.questionnaire(named: questionnaireName) else {
-                loadErrorDescription = "The study does not contain this questionnaire."
-                return
-            }
             do {
+                guard let studyBundle = try studyManager.studyEnrollments.first?.studyBundle,
+                      let fhirQuestionnaire = studyBundle.questionnaire(named: questionnaireName) else {
+                    loadErrorDescription = "The study does not contain this questionnaire."
+                    return
+                }
                 questionnaire = try GroveQuestionnaire.Questionnaire(fhirQuestionnaire, clock: .live(in: .current))
             } catch {
                 loadErrorDescription = error.localizedDescription

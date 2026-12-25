@@ -421,7 +421,7 @@ extension DetailedHealthStatsView {
 extension StudyManager {
     func localizedMarkdown(for filename: String, in category: StudyBundle.FileReference.Category) -> String? {
         let fileRef = StudyBundle.FileReference(category: category, filename: filename, fileExtension: "md")
-        guard let studyBundle = studyEnrollments.first?.studyBundle, let url = studyBundle.resolve(fileRef, in: preferredLocale) else {
+        guard let studyBundle = try? studyEnrollments.first?.studyBundle, let url = studyBundle.resolve(fileRef, in: preferredLocale) else {
             return nil
         }
         return try? String(contentsOf: url, encoding: .utf8)

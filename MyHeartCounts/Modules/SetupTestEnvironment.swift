@@ -146,7 +146,7 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
         try await bulkHealthExporter.deleteSessionRestorationInfo(for: .mhcHistoricalDataExport)
         try await fileUploader.clearPendingUploads()
         if let studyManager {
-            for enrollment in studyManager.studyEnrollments {
+            for enrollment in try studyManager.studyEnrollments {
                 try await studyManager.unenroll(from: enrollment)
             }
         }

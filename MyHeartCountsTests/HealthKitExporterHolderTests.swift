@@ -27,7 +27,7 @@ struct HealthKitExporterHolderTests {
     private let holder = HealthKitExporterHolder()
 
     init() throws {
-        enrollment = TestEnrollment()
+        enrollment = try TestEnrollment()
         holder.testing = .init(
             subject: try ExchangeHarness.subject,
             studyManager: enrollment.studyManager,

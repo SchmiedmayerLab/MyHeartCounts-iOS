@@ -303,7 +303,7 @@ enum DeferredConfigLoading { // swiftlint:disable:this type_body_length
         } else if let selector = FeatureFlags.overrideFirebaseConfig {
             return try config(for: selector, studyVariant: studyVariant)
         } else if let selector = LocalPreferencesStore.standard[.enrolledFirebaseConfig],
-                  LocalPreferencesStore.standard[.onboardingFlowComplete] || !StudyManager().studyEnrollments.isEmpty {
+                  LocalPreferencesStore.standard[.onboardingFlowComplete] || (try? StudyManager().studyEnrollments.isEmpty) == false {
             // Completed onboarding takes the original restoration path without inspecting the study store.
             // Otherwise, only restore an actual (possibly unfinished) enrollment, not an abandoned region selection.
             // Leave the saved value untouched, including when it isn't restored.

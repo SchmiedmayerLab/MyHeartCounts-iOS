@@ -307,17 +307,22 @@ extension MyHeartCountsStandard {
             guard let studyManager else {
                 return
             }
-            // there should only ever be one enrollment (the MHC one)
-            for enrollment in studyManager.studyEnrollments {
-                do {
-                    await logger.notice("unenrolling from study.")
-                    try await studyManager.unenroll(from: enrollment)
-                } catch {
-                    await logger.error("Error unenrolling from study: \(error)")
+            do {
+                // there should only ever be one enrollment (the MHC one)
+                for enrollment in try studyManager.studyEnrollments {
+                    do {
+                        await logger.notice("unenrolling from study.")
+                        try await studyManager.unenroll(from: enrollment)
+                    } catch {
+                        await logger.error("Error unenrolling from study: \(error)")
+                    }
                 }
-            }
-            if studyManager.studyEnrollments.isEmpty {
-                DeferredConfigLoading.clearEnrolledConfiguration()
+                if try studyManager.studyEnrollments.isEmpty {
+                    DeferredConfigLoading.clearEnrolledConfiguration()
+                }
+            } catch {
+                // the enrollment might still exist, so its configuration stays as well.
+                await logger.error("Unable to fetch the study enrollments: \(error)")
             }
         }.result
     }

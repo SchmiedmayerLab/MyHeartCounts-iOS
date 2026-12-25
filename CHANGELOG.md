@@ -70,6 +70,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Health records that come with files now upload the record's own data as another file in the same archive, instead of inside the FHIR Bundle. All health records now state when they were downloaded.
 - SensorKit PPG batches larger than 64 MB now upload as several recordings in the same archive.
 - Fixed some Health data uploading without its link to the study, when it was processed right after the app launched or right after joining the study.
+- Fixed Health data being skipped if the app briefly couldn't read whether the participant is in the study. It's now processed again later.
 
 
 ## 4.0.7 (2026-08-08)

@@ -115,7 +115,7 @@ private struct SensorKitSheet: View {
             Section {
                 Button {
                     let fileRef = StudyBundle.FileReference(category: .informationalArticle, filename: "SensorKit", fileExtension: "md")
-                    presentedArticle = studyManager.studyEnrollments.first?.studyBundle?
+                    presentedArticle = try? studyManager.studyEnrollments.first?.studyBundle?
                         .resolve(fileRef, in: studyManager.preferredLocale)
                         .flatMap { Article(contentsOf: $0, studyVariant: DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)) }
                 } label: {

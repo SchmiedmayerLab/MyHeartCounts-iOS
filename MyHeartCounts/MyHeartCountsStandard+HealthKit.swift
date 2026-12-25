@@ -47,42 +47,6 @@ extension MyHeartCountsStandard: HealthKitConstraint {
         return prefs[.lastSeenIsDebugModeEnabledAccountKey] && prefs[.sendSensorKitUploadNotifications]
     }
     
-    var shouldCollectHealthData: Bool {
-        get async {
-            guard !LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired] else {
-                return false
-            }
-            guard let account, let studyManager else {
-                return false
-            }
-            // we might continue receiving Health data for a bit after unenrolling; we want to ignore these.
-            return await MainActor.run {
-                account.signedIn && !studyManager.studyEnrollments.isEmpty
-            }
-        }
-    }
-
-    /// Whether a live HealthKit delta may be acknowledged to Grove.
-    ///
-    /// Being signed in without an enrollment intentionally consumes late delivery after an
-    /// unenrollment. Missing account state is temporary and must retain the query anchor.
-    private var shouldAcceptHealthKitDelivery: Bool {
-        get async throws {
-            guard !LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired],
-                  let account,
-                  let studyManager else {
-                throw HealthObservationUploadError.healthDataCollectionUnavailable
-            }
-            let (signedIn, enrolled) = await MainActor.run {
-                (account.signedIn, !studyManager.studyEnrollments.isEmpty)
-            }
-            guard signedIn else {
-                throw HealthObservationUploadError.healthDataCollectionUnavailable
-            }
-            return enrolled
-        }
-    }
-
     func handleNewSamples<Sample>(
         _ addedSamples: some Collection<Sample> & Sendable,
         ofType sampleType: SampleType<Sample>
@@ -101,10 +65,12 @@ extension MyHeartCountsStandard: HealthKitConstraint {
         ofType sampleType: SampleType<Sample>,
         deletedAfter: Date?
     ) async throws -> HealthKitAnchorCommitAction? {
-        guard try await shouldAcceptHealthKitDelivery else {
-            return nil
-        }
-        try await healthUploadStaging.add(deletedObjects, ofType: sampleType, deletedAfter: deletedAfter)
+        try await Self.handleDeletedObjects(
+            deletedObjects,
+            ofType: sampleType,
+            deletedAfter: deletedAfter,
+            through: healthObservationUploadDependencies
+        )
         return nil
     }
 }
@@ -268,6 +234,20 @@ extension MyHeartCountsStandard {
             uploadStrategy: nil,
             through: dependencies
         )
+    }
+
+    /// Handles one live HealthKit delivery of deletions: stages them when the account accepts them, and consumes them without
+    /// staging otherwise.
+    static func handleDeletedObjects<Sample>(
+        _ deletedObjects: some Collection<HKDeletedObject> & Sendable,
+        ofType sampleType: SampleType<Sample>,
+        deletedAfter: Date?,
+        through dependencies: HealthObservationUploadDependencies
+    ) async throws {
+        guard try await dependencies.acceptsHealthKitDelivery() else {
+            return
+        }
+        try await dependencies.staging.add(deletedObjects, ofType: sampleType, deletedAfter: deletedAfter)
     }
 
     /// Uploads `observations` by `uploadStrategy`, or the strategy their sample type takes.

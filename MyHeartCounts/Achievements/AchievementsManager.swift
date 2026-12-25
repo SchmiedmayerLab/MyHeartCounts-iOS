@@ -277,7 +277,7 @@ final class AchievementsManager: ServiceModule, EnvironmentAccessible, @unchecke
     
     @MainActor private var achievementTrackingDoc: DocumentReference {
         get throws {
-            guard let studyId = studyManager?.studyEnrollments.first?.studyId else {
+            guard let studyId = try studyManager?.studyEnrollments.first?.studyId else {
                 throw SyncError.notEnrolled
             }
             return try firebaseConfiguration.userDocumentReference.collection("achievementTracking").document(studyId.uuidString)
@@ -313,7 +313,7 @@ final class AchievementsManager: ServiceModule, EnvironmentAccessible, @unchecke
     
     @MainActor
     private func trackingSession() throws -> TrackingSession {
-        guard let enrollmentDate = studyManager?.studyEnrollments.first?.enrollmentDate else {
+        guard let enrollmentDate = try studyManager?.studyEnrollments.first?.enrollmentDate else {
             throw SyncError.notEnrolled
         }
         let document = try achievementTrackingDoc

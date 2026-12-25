@@ -21,7 +21,8 @@ extension AchievementsManager {
     @MainActor
     func observeTaskCompletions() {
         taskCompletionsObserver = scheduler.observeNewOutcomes { [weak self] outcome in
-            guard let self, let studyId = studyManager?.studyEnrollments.first?.studyId else {
+            // a completion that isn't recorded here is recorded later, by `recordPastTaskCompletions()`.
+            guard let self, let studyId = try? studyManager?.studyEnrollments.first?.studyId else {
                 return
             }
             recordCompletion(outcome, studyId: studyId)
@@ -33,10 +34,10 @@ extension AchievementsManager {
     /// Recording a completion again has no effect, since it has the same timestamp.
     @MainActor
     func recordPastTaskCompletions() {
-        guard let enrollment = studyManager?.studyEnrollments.first else {
-            return
-        }
         do {
+            guard let enrollment = try studyManager?.studyEnrollments.first else {
+                return
+            }
             for event in try scheduler.queryEvents(for: CompletedEventsQuery.timeRange(for: enrollment)) {
                 if let outcome = event.outcome {
                     recordCompletion(outcome, studyId: enrollment.studyId)
