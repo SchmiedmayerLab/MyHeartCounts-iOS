@@ -103,16 +103,23 @@ def capture_and_save(run, device, directory, test_run)
                       "-destination", "platform=iOS Simulator,id=#{device}", "-resultBundlePath", File.join(directory, "test.xcresult"),
                       "-parallel-testing-enabled", "NO", "-default-test-execution-time-allowance", "3600", %i[out err] => log)
   task = Process.detach(pid)
-  while task.alive?
-    Dir.glob(File.join(directory, "*/*.ready")).each do |marker|
-      image = marker.delete_suffix(".ready")
-      output("xcrun", "simctl", "io", device, "screenshot", *display, "--type=png", "--mask=ignored", "#{image}.partial")
-      File.delete(marker)
-      # renamed only once it is complete, so that the test doesn't continue too early
-      File.rename("#{image}.partial", "#{image}.png")
-      puts "#{run.name}: captured #{image.delete_prefix("#{directory}/")}"
+  capture_error = nil
+  begin
+    while task.alive?
+      Dir.glob(File.join(directory, "*/*.ready")).each do |marker|
+        image = marker.delete_suffix(".ready")
+        output("xcrun", "simctl", "io", device, "screenshot", *display, "--type=png", "--mask=ignored", "#{image}.partial")
+        File.delete(marker)
+        # renamed only once it is complete, so that the test doesn't continue too early
+        File.rename("#{image}.partial", "#{image}.png")
+        puts "#{run.name}: captured #{image.delete_prefix("#{directory}/")}"
+      end
+      sleep 0.1
     end
-    sleep 0.1
+  rescue StandardError => e
+    capture_error = e.message
+    Process.kill("TERM", pid) if task.alive?
+    task.join
   end
   # Also saves what was captured before a failure, so that only the rest needs another run.
   images = run.screenshots.to_h { |screenshot| [screenshot, File.join(directory, "#{screenshot}.png")] }
@@ -123,7 +130,8 @@ def capture_and_save(run, device, directory, test_run)
   end
   save(run, images)
   missing = run.screenshots - images.keys
-  raise "#{missing.empty? ? 'The test failed' : "Missing #{missing.join(', ')}"}; see #{log}." unless task.value.success? && missing.empty?
+  return if task.value.success? && missing.empty?
+  raise [capture_error || "The test failed", ("missing: #{missing.join(',')}" unless missing.empty?), "see #{log}"].compact.join("; ")
 ensure
   if task&.alive?
     Process.kill("TERM", pid)
@@ -150,10 +158,12 @@ keys = ARGV.fetch(1, "all") == "all" ? RUNS.keys : ARGV[1].split(",").uniq
 abort("Choose from #{RUNS.keys.join(', ')}.") unless !keys.empty? && (keys - RUNS.keys).empty?
 runs = keys.flat_map { |key| RUNS.fetch(key) }
 unless ARGV.fetch(2, "all") == "all"
-  filter = ARGV[2].split(",")
-  runs = runs.map(&:dup).each { |run| run.screenshots = run.screenshots.select { |name| [name, *name.split("/")].intersect?(filter) } }
+  filter = ARGV[2].split(",").map(&:strip)
+  names = ->(screenshot) { [screenshot, *screenshot.split("/")] }
+  unknown = filter - runs.flat_map(&:screenshots).flat_map(&names)
+  abort("No screenshot matches #{unknown.join(', ')}.") unless unknown.empty?
+  runs = runs.map(&:dup).each { |run| run.screenshots = run.screenshots.select { |screenshot| names.(screenshot).intersect?(filter) } }
   runs = runs.reject { |run| run.screenshots.empty? }
-  abort("No screenshot matches #{ARGV[2]}.") if runs.empty?
 end
 # The auth and Firestore emulators; see SCREENSHOTS.md.
 [9099, 8080].each do |port|
