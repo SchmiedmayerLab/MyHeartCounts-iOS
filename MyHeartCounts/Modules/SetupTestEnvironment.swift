@@ -55,6 +55,7 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
     @ObservationIgnored @Dependency(ConsentManager.self) private var consentManager: ConsentManager?
     @ObservationIgnored @Dependency(StudyManager.self) private var studyManager: StudyManager?
     @ObservationIgnored @Dependency(HealthKitStatsCalculator.self) private var healthKitStats: HealthKitStatsCalculator?
+    @ObservationIgnored @Dependency(DemoSetup.self) private var demoSetup
     // swiftlint:enable attributes
     
     @ObservationIgnored private let config: Config = LaunchOptions.launchOptions[.setupTestEnvironment]
@@ -327,6 +328,13 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
             // the blood pressure auth issue in 26.5/6 causes the HealthKitStatsCalc's initial run to not correctly cancel despite all sample types being undetermined
             // (blood pressure simply returns empty results; all others throw an error indicating that the fetch failed).
             // we could alternatively also solve this by unconditionally forcing a hard cancel-and-restart upon study enrollment.
+            healthKitStats?.stop()
+            healthKitStats?.start()
+        }
+        if FeatureFlags.isTakingDemoScreenshots {
+            desc = "\(#function) will add demo data"
+            try await demoSetup.addDemoData()
+            // its first queries can run before the app has access to the Health data, in which case they'd miss the demo data.
             healthKitStats?.stop()
             healthKitStats?.start()
         }

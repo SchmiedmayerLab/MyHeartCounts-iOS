@@ -181,6 +181,9 @@ extension ParticipationStatsProvider {
     /// - parameter previousStats: Stats that were already loaded for the same ``RefreshIdentity``, if any.
     ///     Their health data is used until each metric's first new snapshot arrives; otherwise, the metrics start out as unavailable.
     func updates(for enrollment: StudyEnrollment, startingWith previousStats: Stats?) -> AsyncThrowingStream<Stats, any Error> {
+        guard !FeatureFlags.isTakingDemoScreenshots else {
+            return demoUpdates()
+        }
         let (stream, continuation) = AsyncThrowingStream<Stats, any Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let task = Swift::Task { @MainActor in
             do {
@@ -199,6 +202,19 @@ extension ParticipationStatsProvider {
         }
         continuation.onTermination = { _ in task.cancel() }
         return stream
+    }
+
+    private func demoUpdates() -> AsyncThrowingStream<Stats, any Error> {
+        AsyncThrowingStream { continuation in
+            continuation.yield(Stats(
+                enrollment: DemoParticipationStats.enrollment,
+                appEngagement: nil,
+                recordedECGs: DemoParticipationStats.ecgs,
+                health: DemoParticipationStats.health,
+                healthSnapshots: HealthSnapshots()
+            ))
+            continuation.finish()
+        }
     }
 
     private func observeHealthStats(_ live: LiveStats) async {

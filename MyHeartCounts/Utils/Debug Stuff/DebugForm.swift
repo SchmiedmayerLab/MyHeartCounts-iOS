@@ -34,7 +34,6 @@ struct DebugForm: View {
 private struct DebugFormImpl: View {
     @Environment(MyHeartCountsStandard.self) private var standard
     @Environment(StudyManager.self) private var studyManager
-    @Environment(DemoSetup.self) private var demoSetup
     @Environment(LocalNotifications.self) private var localNotifications
     @LocalPreference(.sendHealthSampleUploadNotifications) private var healthUploadNotifications
     @LocalPreference(.rejectedHomeTabPromptedActions) private var rejectedHomeTabActions
@@ -123,9 +122,6 @@ private struct DebugFormImpl: View {
                 // intended for the UI tests to have some data here...
                 AddSleepSessionsButton(viewState: $viewState)
                 answerQuestionnaireRow
-                AsyncButton("Add Demo Data" as String, state: $viewState) {
-                    try await demoSetup.addDemoData()
-                }
                 CheckForUpdateButton {
                     Text(verbatim: "Check for App Update")
                 }

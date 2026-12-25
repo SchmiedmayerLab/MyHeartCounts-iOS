@@ -23,6 +23,7 @@ final class DemoSetup: Module, EnvironmentAccessible, Sendable { // swiftlint:di
     @ObservationIgnored @Application(\.logger) private var logger
     @ObservationIgnored @StandardActor private var standard: MyHeartCountsStandard
     @ObservationIgnored @Dependency(HealthKit.self) private var healthKit
+    @ObservationIgnored @Dependency(AchievementsManager.self) private var achievementsManager
     
     @ObservationIgnored private let cal = Calendar.current
     
@@ -54,6 +55,7 @@ final class DemoSetup: Module, EnvironmentAccessible, Sendable { // swiftlint:di
         try await addDemoSleepSamples()
         try await addStepsData()
         try await addBloodPressureSamples()
+        try await addParticipationHistory()
         
         try await addCustomHealthSample(QuantitySample(
             id: UUID(),
@@ -78,6 +80,34 @@ final class DemoSetup: Module, EnvironmentAccessible, Sendable { // swiftlint:di
             end: cal.date(bySettingHour: 12, minute: 27, second: 0, of: cal.date(byAdding: .day, value: -7, to: .now)!)!,
             metadata: metadata
         ))
+    }
+    
+    /// Adds the part of the ``DemoParticipationStats`` that the Stats tab reads from the account: past tasks, walk tests, and achievements.
+    private func addParticipationHistory() async throws {
+        typealias Stats = DemoParticipationStats
+        // the achievements are otherwise only set up some time after the enrollment, and don't record anything until then.
+        try await achievementsManager.associateWithAccount()
+        for date in Stats.surveyDates + Stats.articleDates + Stats.otherTaskDates {
+            achievementsManager.record(.completeTask, timestamp: date)
+        }
+        for date in Stats.surveyDates {
+            achievementsManager.record(.completeQuestionnaire, timestamp: date)
+        }
+        for date in Stats.articleDates {
+            achievementsManager.record(.readArticle, timestamp: date)
+        }
+        for test in Stats.walkTests {
+            achievementsManager.record(.complete6MinWalkTest, timestamp: test.endDate)
+            try await standard.uploadHealthObservation(test)
+        }
+        for (index, ecg) in Stats.ecgs.enumerated() {
+            achievementsManager.record(.numRecordedECGs, value: index + 1, timestamp: ecg.endDate)
+        }
+        achievementsManager.record(.dailyStepCount, value: Stats.bestStepDay.value, timestamp: Stats.bestStepDay.date)
+        let numWeeks = cal.dateComponents([.weekOfYear], from: Stats.enrollmentDate, to: .now).weekOfYear ?? 0
+        let numMonths = cal.dateComponents([.month], from: Stats.enrollmentDate, to: .now).month ?? 0
+        achievementsManager.record(.enrollmentDurationInWeeks, value: numWeeks, timestamp: .now)
+        achievementsManager.record(.enrollmentDurationInMonths, value: numMonths, timestamp: .now)
     }
     
     private func addCustomSurveysHealthDashboardData() async throws {
