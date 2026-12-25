@@ -531,19 +531,28 @@ extension DeferredConfigLoading {
     /// later, which a killed app never gets to.
     @MainActor
     static func resetOnboardingIfNotEnrolled() {
+        guard LocalPreferencesStore.standard[.enrolledFirebaseConfig] == nil else {
+            return
+        }
+        resetOnboarding()
+    }
+
+    /// Marks the onboarding as incomplete at launch, for when there is no account the app could be used with.
+    @MainActor
+    static func resetOnboarding() {
         let prefs = LocalPreferencesStore.standard
-        guard prefs[.onboardingFlowComplete], prefs[.enrolledFirebaseConfig] == nil else {
+        guard prefs[.onboardingFlowComplete] else {
             return
         }
         guard !FeatureFlags.disableOnboardingResetWithoutEnrollment else {
-            logger.notice("Onboarding is complete without a saved Firebase config; not resetting it (disabled via launch option)")
+            logger.notice("Onboarding is complete without an account; not resetting it (disabled via launch option)")
             return
         }
         // The test environment loads Firebase itself, and marks the onboarding as complete when it logs in.
         guard LaunchOptions.launchOptions[.setupTestEnvironment] == .disabled else {
             return
         }
-        logger.notice("Onboarding is complete without a saved Firebase config; showing the onboarding again")
+        logger.notice("Onboarding is complete without an account; showing the onboarding again")
         prefs[.onboardingFlowComplete] = false
     }
 }

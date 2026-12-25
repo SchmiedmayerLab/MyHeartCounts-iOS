@@ -291,7 +291,8 @@ extension MyHeartCountsStandard {
             await finishExplicitLogout()
         case .onLaunchCleanupBcNoUser:
             // There's no account sheet up during launch, so unlike `finishExplicitLogout()` this doesn't need to wait.
-            DeferredConfigLoading.resetOnboardingIfNotEnrolled()
+            // Nobody is signed in, so the onboarding has to show even if the enrollment, and its configuration, couldn't be removed.
+            DeferredConfigLoading.resetOnboarding()
         }
         guard !cleanupFailed else {
             throw PendingAccountDataCleanupError.failed
@@ -307,22 +308,28 @@ extension MyHeartCountsStandard {
             guard let studyManager else {
                 return
             }
+            let enrollments: [StudyEnrollment]
             do {
-                // there should only ever be one enrollment (the MHC one)
-                for enrollment in try studyManager.studyEnrollments {
-                    do {
-                        await logger.notice("unenrolling from study.")
-                        try await studyManager.unenroll(from: enrollment)
-                    } catch {
-                        await logger.error("Error unenrolling from study: \(error)")
-                    }
-                }
-                if try studyManager.studyEnrollments.isEmpty {
-                    DeferredConfigLoading.clearEnrolledConfiguration()
-                }
+                enrollments = try studyManager.studyEnrollments
             } catch {
-                // the enrollment might still exist, so its configuration stays as well.
+                // the enrollment might still exist, so its configuration stays as well. The next launch cleans up again.
                 await logger.error("Unable to fetch the study enrollments: \(error)")
+                return
+            }
+            var didUnenroll = true
+            // there should only ever be one enrollment (the MHC one)
+            for enrollment in enrollments {
+                do {
+                    await logger.notice("unenrolling from study.")
+                    try await studyManager.unenroll(from: enrollment)
+                } catch {
+                    didUnenroll = false
+                    await logger.error("Error unenrolling from study: \(error)")
+                }
+            }
+            // if the unenrolling worked, a failed fetch must not keep the configuration: the next account would get its study variant.
+            if didUnenroll || (try? studyManager.studyEnrollments.isEmpty) == true {
+                DeferredConfigLoading.clearEnrolledConfiguration()
             }
         }.result
     }
