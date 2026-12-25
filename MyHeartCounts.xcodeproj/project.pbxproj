@@ -1131,7 +1131,7 @@
 			repositoryURL = "https://github.com/SchmiedmayerLab/Grove.git";
 			requirement = {
 				kind = revision;
-				revision = 855f9d87a90eb0691df265ded39f08422a2f6376;
+				revision = a4f8b7ae80b69a895df5f208531d07fe16ab3ad0;
 			};
 			traits = (
 				Textual,
