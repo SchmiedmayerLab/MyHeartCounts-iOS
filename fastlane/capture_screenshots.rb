@@ -159,6 +159,7 @@ abort("Choose from #{RUNS.keys.join(', ')}.") unless !keys.empty? && (keys - RUN
 runs = keys.flat_map { |key| RUNS.fetch(key) }
 unless ARGV.fetch(2, "all") == "all"
   filter = ARGV[2].split(",").map(&:strip)
+  abort("Pass at least one language, scene or screenshot.") if filter.empty?
   names = ->(screenshot) { [screenshot, *screenshot.split("/")] }
   unknown = filter - runs.flat_map(&:screenshots).flat_map(&names)
   abort("No screenshot matches #{unknown.join(', ')}.") unless unknown.empty?
