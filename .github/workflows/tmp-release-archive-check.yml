@@ -1,0 +1,42 @@
+# Temporary: archives the app in Release, unsigned, with and without the Grove fix. Uploads nothing to Apple.
+name: Temporary Release Archive Check
+on:
+  push:
+    branches: [lukas/tmp-release-archive-check]
+permissions:
+  contents: read
+jobs:
+  archive:
+    name: Archive (${{ matrix.grove }})
+    runs-on: [macOS, self-hosted]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        grove: [beta.22, fix]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          submodules: recursive
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - if: matrix.grove == 'beta.22'
+        run: git checkout HEAD~1 -- MyHeartCounts.xcodeproj
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          grep -A3 '"location" : "https://github.com/SchmiedmayerLab/Grove.git"' MyHeartCounts.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          status=0
+          xcodebuild archive -project MyHeartCounts.xcodeproj -scheme MyHeartCounts -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/check.xcarchive" -derivedDataPath .derivedData \
+            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/archive.log" 2>&1 || status=$?
+          grep -A25 'Undefined symbols' "$RUNNER_TEMP/archive.log" || true
+          grep -E 'error:|ARCHIVE (SUCCEEDED|FAILED)' "$RUNNER_TEMP/archive.log" | sort -u | head -20 || true
+          tail -5 "$RUNNER_TEMP/archive.log"
+          exit "$status"
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/check.xcarchive" "$RUNNER_TEMP/archive.log"
