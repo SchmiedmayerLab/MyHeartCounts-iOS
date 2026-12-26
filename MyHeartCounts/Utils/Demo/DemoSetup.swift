@@ -27,7 +27,7 @@ final class DemoSetup: Module, EnvironmentAccessible, Sendable { // swiftlint:di
     
     @ObservationIgnored private let cal = Calendar.current
     
-    @ObservationIgnored private let healthKitAccessRequirements = HealthKit.DataAccessRequirements(readAndWrite: [
+    @ObservationIgnored let healthKitAccessRequirements = HealthKit.DataAccessRequirements(readAndWrite: [
         SampleType.sleepAnalysis,
         SampleType.stepCount,
         SampleType.distanceWalkingRunning,

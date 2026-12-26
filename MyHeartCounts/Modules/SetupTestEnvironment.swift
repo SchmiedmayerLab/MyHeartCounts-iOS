@@ -258,9 +258,13 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
         // this is important, bc if we're developing locally the study bundle might've been updated since the last time the app was launched.
         let studyBundle = try await studyBundleLoader.update()
         logger.notice("Enrolling test environment into study bundle")
-        let accessReqs = MyHeartCountsStandard.baselineHealthAccessReqs.merging(
+        var accessReqs = MyHeartCountsStandard.baselineHealthAccessReqs.merging(
             with: .init(read: studyBundle.studyDefinition.allCollectedHealthData(includingOptionalSampleTypes: true).exceptClinicalRecordTypes())
         )
+        if FeatureFlags.isTakingDemoScreenshots {
+            // Asks for everything at once: if a second sheet directly followed the first one, the UI test couldn't tell them apart.
+            accessReqs = accessReqs.merging(with: demoSetup.healthKitAccessRequirements)
+        }
         desc = "\(#function) will ask for regular HK auth"
         try await healthKit.askForAuthorization(for: accessReqs)
         desc = "\(#function) will enroll"
