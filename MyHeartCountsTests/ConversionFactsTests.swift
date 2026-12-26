@@ -70,7 +70,7 @@ struct ConversionFactsTests {
     @MainActor
     @Test
     func currentFactsCaptureTheHost() async throws {
-        let facts = try await MyHeartCounts::ConversionFacts.current()
+        let facts = try await MyHeartCounts::ConversionFacts.current(study: .init(id: "study", revision: 1))
         let host = HostDevice.current()
         #expect(facts.hostOperatingSystemName == UIDevice.current.systemName)
         #expect(facts.hostModel == UIDevice.current.model)

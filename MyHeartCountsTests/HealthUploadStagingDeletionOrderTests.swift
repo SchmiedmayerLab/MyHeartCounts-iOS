@@ -75,7 +75,7 @@ struct HealthUploadStagingDeletionOrderTests {
         let additions = Mutex(0)
 
         try await Self.drainSamples(from: staging) { _ in
-            try staging.add([try HKDeletedObject.make(uuid: sample.uuid)], ofType: .stepCount, deletedAfter: nil)
+            try await staging.add([try HKDeletedObject.make(uuid: sample.uuid)], ofType: .stepCount, deletedAfter: nil)
             #expect(try staging.fetchCount(of: HealthUploadStaging.PendingSampleRecord.self) == 1)
             #expect(try staging.fetchCount(of: HealthUploadStaging.PendingDeletionRecord.self) == 1)
             #expect(try staging.elidePendingUploadsWherePossible(dryRun: true).isEmpty)
@@ -117,7 +117,7 @@ struct HealthUploadStagingDeletionOrderTests {
         try await staging.add([sample])
         let first = try #require(try staging.claimNextSampleDrainChunk(before: .distantFuture, limit: 1))
         try await staging.add([sample])
-        try staging.add([try HKDeletedObject.make(uuid: sample.uuid)], ofType: .stepCount, deletedAfter: nil)
+        try await staging.add([try HKDeletedObject.make(uuid: sample.uuid)], ofType: .stepCount, deletedAfter: nil)
         let retry = try #require(try staging.claimNextSampleDrainChunk(before: .distantFuture, limit: 1))
 
         #expect(retry.rows.map(\.id) == first.rows.map(\.id))
@@ -154,7 +154,7 @@ struct HealthUploadStagingDeletionOrderTests {
             try await Self.drainSamples(from: staging) { url in
                 let bundle = try StagedBundle(file: url)
                 originalBundle.withLock { $0 = bundle }
-                try staging.add([try HKDeletedObject.make(uuid: sample.uuid)], ofType: .stepCount, deletedAfter: nil)
+                try await staging.add([try HKDeletedObject.make(uuid: sample.uuid)], ofType: .stepCount, deletedAfter: nil)
                 if !failAfterStaging {
                     throw CancellationError()
                 }

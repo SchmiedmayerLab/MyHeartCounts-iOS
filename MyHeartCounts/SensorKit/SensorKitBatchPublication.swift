@@ -66,7 +66,7 @@ struct SensorKitBatchPublication: Sendable {
         stateStore: FHIRExchangeStateStore,
         uploader: SensorKitBatchUploader,
         conversionInstant: Date = .now,
-        currentFacts: @escaping @Sendable () async throws -> ConversionFacts = { try await .current() }
+        currentFacts: @escaping @Sendable () async throws -> ConversionFacts
     ) throws {
         guard let sourceToken = SensorKitCatalog.current.entry(for: sensor)?.sourceToken else {
             throw SensorKitRecordError.sourceTypeNotAdmitted(sensor.id)
@@ -188,13 +188,21 @@ extension MyHeartCountsStandard {
             accountID: subject.identity.value,
             accountDataGeneration: accountDataGeneration
         )
+        let studyManager = studyManager
         return try SensorKitBatchPublication(
             sensor: sensor,
             batchInfo: batchInfo,
             subject: subject,
             destination: destination,
             stateStore: fhirExchangeStateStore(accountDataGeneration: accountDataGeneration),
-            uploader: .fileUpload(managedFileUpload)
+            uploader: .fileUpload(managedFileUpload),
+            currentFacts: {
+                // The batch then stays pending, and is delivered again.
+                guard let study = await studyManager?.enrolledStudy else {
+                    throw FHIRExchangeStateError.missingStudyEnrollment
+                }
+                return try await .current(study: study)
+            }
         )
     }
 

@@ -198,7 +198,7 @@ extension MyHeartCountsStandard {
         dependencies.logger.notice("Uploading \(samples.count) clinical records of type '\(sampleType)' with their files")
         try destination.validateCurrentAccount()
         let accountDataGeneration = destination.accountDataGeneration
-        let exporter = try dependencies.exporter(accountDataGeneration)
+        let exporter = try await dependencies.exporter(accountDataGeneration)
         _ = try await HealthKitExportLog.record(.live, samples: HealthKitExportLog.counts(samples), exporter: exporter) {
             try await ClinicalRecordAttachments.exportAndStage(
                 samples,

@@ -147,13 +147,7 @@ extension HealthKitSamplesFHIRUploader {
             backpressure: HistoricalExportBackpressure(managedFileUpload: await standard.managedFileUpload)
         ) { accountDataGeneration in
             // The app's one HealthKit exporter, shared with live ingestion.
-            do {
-                return try exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration)
-            } catch FHIRExchangeStateError.healthKitExporterUnavailable {
-                // A batch that runs before the launch refresh has built the exporter builds it once and retries.
-                await standard.refreshHealthKitExporter()
-                return try exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration)
-            }
+            try await exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration)
         } stage: { file, accountDataGeneration in
             try await standard.managedFileUpload.stage(
                 file,

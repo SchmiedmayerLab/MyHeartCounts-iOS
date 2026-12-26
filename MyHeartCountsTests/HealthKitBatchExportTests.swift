@@ -290,7 +290,8 @@ extension HealthKitBatchExportTests {
             exporter: { () throws -> HealthKitFHIRExporter in
                 exporterBuilds += 1
                 return try ExchangeHarness().exporter()
-            }()
+            }(),
+            study: nil
         ) { entry in
             entries.append(entry)
         }

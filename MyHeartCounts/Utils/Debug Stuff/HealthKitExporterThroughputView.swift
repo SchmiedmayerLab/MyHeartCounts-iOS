@@ -119,7 +119,7 @@ struct HealthKitExporterThroughputView: View {
     private func currentStatus() async -> Status {
         let exporterHolder = await standard.healthKitExporterHolder
         let accountDataGeneration = LocalPreferencesStore.standard[.accountDataGeneration]
-        guard let exporter = try? exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration) else {
+        guard let exporter = try? await exporterHolder.healthKitExporter(forBatchOf: accountDataGeneration) else {
             return .noExporter
         }
         guard let throughput = exporter.throughput else {

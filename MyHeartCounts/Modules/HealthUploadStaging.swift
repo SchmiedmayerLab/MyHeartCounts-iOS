@@ -57,7 +57,7 @@ final class HealthUploadStaging: Grove::Module, EnvironmentAccessible, @unchecke
     
     #if DEBUG
     /// What a test stages against instead of the account and the app's exchange state; set only by
-    /// ``forTesting(persistence:autoElideUploadsWhenInsertingDeletions:subject:)``.
+    /// ``forTesting(persistence:autoElideUploadsWhenInsertingDeletions:subject:facts:)``.
     @ObservationIgnored var testing: TestingOverrides?
     #endif
 
@@ -183,12 +183,18 @@ extension HealthUploadStaging {
         }
         var pendingSamples: [PendingSampleRecord] = []
         pendingSamples.reserveCapacity(Self.databaseWriteChunkSize)
-        let current = try await stagingExporter(accountDataGeneration: writeContext.accountDataGeneration)
+        var current = try await stagingExporter(accountDataGeneration: writeContext.accountDataGeneration)
+        // HealthKit delivers its samples again. A value the participant entered in MHC comes only once, also before they enroll
+        // (the height and weight in the onboarding), so it is staged without a study rather than lost.
+        if !(Observations.Element.self is UnsavedHealthKitSample.Type) {
+            current = try current.requiringStudy()
+        }
         _ = try await Observations.Element.export(
             consume samples,
             at: ingestionTimestamp,
             recordProvider: .healthKit(healthKit),
-            exporter: current.exporter
+            exporter: current.exporter,
+            study: current.facts.study
         ) { entry in
             pendingSamples.append(PendingSampleRecord(
                 id: UUID(),
@@ -224,7 +230,7 @@ extension HealthUploadStaging {
         _ deletions: some Collection<HKDeletedObject> & Sendable,
         ofType sampleType: SampleType<Sample>,
         deletedAfter: Date?
-    ) throws {
+    ) async throws {
         guard !deletions.isEmpty else {
             return
         }
@@ -233,7 +239,7 @@ extension HealthUploadStaging {
         }
         let accountDataGeneration = LocalPreferencesStore.standard[.accountDataGeneration]
         try FHIRExchangeDestination.validateWrites(for: accountDataGeneration)
-        let subject = try stagingSubject(accountDataGeneration: accountDataGeneration)
+        let subject = try await stagingSubject(accountDataGeneration: accountDataGeneration)
         let timestamp = Date()
         var pendingDeletions: [PendingDeletionRecord] = []
         pendingDeletions.reserveCapacity(Self.databaseWriteChunkSize)

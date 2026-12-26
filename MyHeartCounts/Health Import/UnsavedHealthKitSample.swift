@@ -38,18 +38,19 @@ struct UnsavedHealthKitSample: HealthObservation {
         self.sample = sample
     }
 
-    static func export(
+    static func export( // swiftlint:disable:this function_parameter_count
         _ batch: some Collection<Self>,
         at instant: Date,
         recordProvider _: HealthKitFHIRExporter.RecordProvider,
-        exporter: @autoclosure () throws -> HealthKitFHIRExporter,
+        exporter: @autoclosure () async throws -> HealthKitFHIRExporter,
+        study _: @autoclosure () async throws -> ConversionFacts.Study?,
         receive: (PreparedHealthObservationFHIRPayload.Entry) throws -> Void
     ) async throws -> HealthKitBatchExport {
         guard !batch.isEmpty else {
             return .empty
         }
         let samples = batch.map(\.sample)
-        let exporter = try exporter()
+        let exporter = try await exporter()
         return try await HealthKitExportLog.record(.live, samples: HealthKitExportLog.counts(samples), exporter: exporter) {
             try await exporter.exportBatch(samples, at: instant, recordProvider: .unsavedSamples, receive: receive)
         }

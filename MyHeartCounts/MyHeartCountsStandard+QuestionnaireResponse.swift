@@ -176,9 +176,9 @@ extension MyHeartCountsStandard {
             // The submission's captured account, never the current one: an account switch between
             // the Firestore write and here must refuse, not re-target this response.
             try submission.destination.validateCurrentAccount()
-            let exporter = try await fhirExchangeStateStore(
+            let exporter = try fhirExchangeStateStore(
                 accountDataGeneration: submission.destination.accountDataGeneration
-            ).questionnaireExporter(subject: submission.subject)
+            ).questionnaireExporter(subject: submission.subject, facts: try await .current(study: await studyManager.enrolledStudy))
             guard let samples = try await Self.healthKitSamples(extractedFrom: response, answering: questionnaire, through: exporter) else {
                 // A survey that measures nothing is the common case, not an error.
                 return

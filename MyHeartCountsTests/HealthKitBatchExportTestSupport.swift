@@ -55,10 +55,21 @@ extension HealthUploadStaging {
         let staging = HealthUploadStaging.forTesting(
             persistence: persistence,
             autoElideUploadsWhenInsertingDeletions: autoElideUploadsWhenInsertingDeletions,
-            subject: try ExchangeHarness.subject
+            subject: try ExchangeHarness.subject,
+            facts: try .testing()
         )
-        staging.testing?.facts = try .testing()
         await withDependencyResolution(standard: BatchExportTestStandard()) {
+            staging
+            HealthKit()
+        }
+        return staging
+    }
+
+    /// Staging as production builds it, over `holder`: without testing overrides, every exporter and subject is the holder's.
+    static func staging(over holder: HealthKitExporterHolder) async -> HealthUploadStaging {
+        let staging = HealthUploadStaging(persistence: .inMemory)
+        await withDependencyResolution(standard: BatchExportTestStandard()) {
+            holder
             staging
             HealthKit()
         }
@@ -146,12 +157,14 @@ extension MyHeartCountsStandard.HealthObservationUploadDependencies {
             subject: {
                 try ExchangeHarness.subject
             },
+            enrolledStudy: {
+                staging.testing?.facts.study
+            },
             staging: staging,
             healthKit: HealthKit(),
             exporter: { _ in
-                // This closure cannot suspend, so it takes the `facts:` factory rather than staging's own async exporter.
                 let testing = try #require(staging.testing)
-                return try testing.stateStore.healthKitExporter(subject: testing.subject, facts: testing.facts ?? .testing())
+                return try testing.healthKitExporter(subject: testing.subject)
             },
             stageFile: stageFile,
             stageUnreadableFile: { file, _ in
