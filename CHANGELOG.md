@@ -62,6 +62,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Older Health data: processing now pauses while 1 GB or more of it is still waiting to be uploaded, or while the phone has less than 3 GB of storage left, and continues by itself once the uploads have caught up or space is free again. Nothing is skipped.
 - SensorKit: the app now continues an interrupted SensorKit upload the next time it's launched, also on battery, instead of skipping it for up to a day. In Low Power Mode, it still waits.
 - The app now does less work while it launches, and leaves some of it until it's actually opened. Launches in the background, e.g. for new Health data, get to their work sooner.
+- Walk and run tests: participants whose Par-Q+ answers don't clear them for physical activity are no longer offered the 12-Minute Run Test, and have to confirm before they start the Six-Minute Walk Test.
 
 
 ## 4.0.7 (2026-08-08)
