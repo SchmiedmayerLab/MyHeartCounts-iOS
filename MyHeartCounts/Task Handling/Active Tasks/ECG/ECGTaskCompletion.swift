@@ -8,6 +8,7 @@
 
 import Foundation
 import Grove
+import GroveFoundation
 import GroveHealthKit
 import GroveScheduler
 import GroveStudy
@@ -42,9 +43,7 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
     ///
     /// `false` as long as the app doesn't know whether there is one.
     ///
-    /// - Note: A hidden task's reminder is still sent, since GroveScheduler has no way to leave a task's reminders out. (Emptying the reminder's
-    ///     content doesn't work: iOS rejects notifications without content, and the scheduler then stops scheduling the other reminders.)
-    ///     That's one reminder at most, since the next ECG task is only scheduled once this one is completed.
+    /// Hidden tasks don't send reminders either (see ``MyHeartCountsStandard/shouldScheduleNotifications(for:)``).
     var hidesECGTasks: Bool {
         watchConnection.pairingState == .notPaired
     }
@@ -67,6 +66,7 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
                 await self?.checkForMissedECGs()
             }
         }
+        updateReminders()
     }
     
     /// Whether an event is an ECG task that the app currently hides. ECG tasks that were already completed aren't hidden.
@@ -117,6 +117,25 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
         }
     }
     
+    /// Rebuilds the reminders if ECG tasks became hidden or visible since the last time, and whenever they do, since hidden ECG tasks don't send any.
+    ///
+    /// The app already knew whether an Apple Watch is paired before it left reminders out, so the state the reminders were last rebuilt for is
+    /// remembered separately: otherwise, a reminder scheduled by an earlier version would stay.
+    private func updateReminders() {
+        let hidesReminders = withObservationTracking {
+            hidesECGTasks
+        } onChange: { [weak self] in
+            // called before the new value is set; the task runs after that.
+            Swift::Task { @MainActor in
+                self?.updateReminders()
+            }
+        }
+        if LocalPreferencesStore.standard[.hidesECGReminders] != hidesReminders {
+            scheduler.manuallyScheduleNotificationRefresh()
+            LocalPreferencesStore.standard[.hidesECGReminders] = hidesReminders
+        }
+    }
+    
     private func completeOpenTasks(forECGRecordedAt date: Date) {
         for event in openTasks() where Self.ecg(recordedAt: date, completesTaskDueAt: event.occurrence.start, calendar: .current) {
             do {
@@ -148,4 +167,10 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
             return []
         }
     }
+}
+
+
+extension LocalPreferenceKeys {
+    /// Whether the reminders were last rebuilt with ECG tasks hidden.
+    fileprivate static let hidesECGReminders = LocalPreferenceKey<Bool>("hidesECGReminders", default: false)
 }

@@ -87,7 +87,7 @@ struct HealthKitSamplesFHIRUploader: BatchProcessor {
                         samples,
                         sampleType: sampleType.id,
                         at: conversionInstant,
-                        healthKit: healthKit,
+                        recordProvider: { .healthKit(healthKit, attachmentDirectory: $0) },
                         exporter: exporter
                     ) { try await stage($0, accountDataGeneration) } stageUnreadable: { try await stageUnreadable($0, accountDataGeneration) }
                 }

@@ -9,7 +9,7 @@
 import Foundation
 import GroveFHIRContract
 import GroveFoundation
-import GroveSensorKit
+@testable import GroveSensorKit
 import GroveSensorKitFHIR
 @testable import MyHeartCounts
 import MyHeartCountsShared
@@ -224,16 +224,49 @@ extension SensorKit.SourceDeviceInfo {
 }
 
 
+extension SensorKit.BatchInfo {
+    /// The info of the batch `device` recorded at `acquisitionBatch`, with the token that would fetch it again, which MHC doesn't use.
+    static func testing(
+        sensor: any AnySensor,
+        timeRange: Range<Date>,
+        device: SRDevice,
+        sourceDevices: [SensorKit.SourceDeviceInfo] = [],
+        sourceDevicesSuppliedEverySample: Bool = false,
+        acquisitionBatch: SensorKit.AcquisitionBatchCoordinate
+    ) throws -> Self {
+        Self(
+            timeRange: timeRange,
+            device: SensorKit.DeviceInfo(device),
+            sourceDevices: sourceDevices,
+            sourceDevicesSuppliedEverySample: sourceDevicesSuppliedEverySample,
+            acquisitionBatch: acquisitionBatch,
+            replayToken: try SensorKit.BatchReplayToken(
+                sensorIdentifier: sensor.id,
+                deviceProductType: SensorKit.DeviceInfo(device).productType,
+                anchor: QueryAnchor(
+                    timestamp: acquisitionBatch.cursorTimestamp,
+                    resetGeneration: acquisitionBatch.resetGeneration,
+                    batchSequence: acquisitionBatch.sequence,
+                    pendingBatch: .sampleCount(deliveryTimestamp: timeRange.upperBound, sampleCount: 1),
+                    streamPartition: acquisitionBatch.streamPartition
+                )
+            )
+        )
+    }
+}
+
+
 extension SensorBatchDevices {
     /// The devices of a batch `device` recorded and `sources` supplied.
     static func testing(
         device: SRDevice = PinnedSensorKitDevice(),
         sources: [SensorKit.SourceDeviceInfo] = [],
         sourcesSuppliedEverySample: Bool = false
-    ) -> Self {
-        Self(SensorKit.BatchInfo(
+    ) throws -> Self {
+        Self(try SensorKit.BatchInfo.testing(
+            sensor: Sensor.deviceUsage,
             timeRange: SensorKitPublicationHarness.start..<SensorKitPublicationHarness.start,
-            device: SensorKit.DeviceInfo(device),
+            device: device,
             sourceDevices: sources,
             sourceDevicesSuppliedEverySample: sourcesSuppliedEverySample,
             acquisitionBatch: SensorKit.AcquisitionBatchCoordinate(
@@ -293,9 +326,10 @@ struct SensorKitPublicationHarness {
         let subject = try subject
         return try SensorKitBatchPublication(
             sensor: sensor,
-            batchInfo: SensorKit.BatchInfo(
+            batchInfo: .testing(
+                sensor: sensor,
                 timeRange: Self.start..<Self.start.addingTimeInterval(600),
-                device: SensorKit.DeviceInfo(device),
+                device: device,
                 sourceDevices: sourceDevices,
                 sourceDevicesSuppliedEverySample: sourceDevicesSuppliedEverySample,
                 acquisitionBatch: SensorKit.AcquisitionBatchCoordinate(

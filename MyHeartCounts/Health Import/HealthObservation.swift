@@ -190,9 +190,9 @@ extension HealthKitFHIRExporter {
         /// Grove never queries HealthKit, so an ECG's waveform and correlated symptoms are fetched here; each
         /// symptom becomes a record of its own. Every other sample is its own record.
         ///
-        /// A clinical record's files are copied into `attachmentDirectory` too (see ``ClinicalRecordAttachments``), which
-        /// the caller removes once it has archived them; a clinical record without one is refused, as its files would
-        /// otherwise be lost.
+        /// A clinical record's files are copied into `attachmentDirectory` too, together with the FHIR resource of a record that
+        /// has any (see ``ClinicalRecordAttachments``). The caller removes the directory once it has archived them. A clinical
+        /// record without a directory is refused, as its files would otherwise be lost.
         case healthKit(HealthKit, attachmentDirectory: URL? = nil)
         /// The records of samples MHC created and couldn't save into HealthKit (see ``UnsavedHealthKitSample``).
         ///
@@ -223,13 +223,14 @@ extension HealthKitFHIRExporter {
                     guard let attachmentDirectory else {
                         throw ClinicalRecordAttachments.Failure.noAttachmentDirectory
                     }
-                    return .clinicalRecord(
-                        clinicalRecord,
+                    return try await ClinicalRecordAttachments.record(
+                        of: clinicalRecord,
                         attachments: try await ClinicalRecordAttachments.copy(
                             of: clinicalRecord,
                             from: healthKit.healthStore,
                             into: attachmentDirectory
-                        )
+                        ),
+                        in: attachmentDirectory
                     )
                 }
                 guard let electrocardiogram = sample as? HKElectrocardiogram else {
@@ -240,7 +241,7 @@ extension HealthKitFHIRExporter {
                 return .electrocardiogram(
                     electrocardiogram,
                     voltages: try await voltageMeasurements,
-                    symptoms: try await correlatedSymptoms
+                    symptoms: Record.ElectrocardiogramSymptoms(try await correlatedSymptoms)
                 )
             case .unsavedSamples:
                 switch sample {
@@ -259,12 +260,44 @@ extension HealthKitFHIRExporter {
     
     /// The most ECG voltage measurements one batch export holds at once: 8 ECGs of 30 s at 512 Hz.
     ///
-    /// A batch is split into exporter calls only at this bound, so a batch without ECGs is always one call.
-    /// The on-device memory check confirms the value.
+    /// A batch is split into exporter calls only at this bound and at ``openFileBudget``, so a batch without ECGs and without
+    /// clinical records that have files is always one call. The on-device memory check confirms the value.
     static let voltageBudget = 8 * 15_360
 
-    /// Hands a record's entry to `receive`, with the time span `timeRange` of its sample, or returns the refusal; a refusal
-    /// is logged without the sample's HealthKit UUID, which must not propagate into logs.
+    /// The most clinical records with files one exporter call takes.
+    ///
+    /// Each of them keeps a file open until it has been exported (see ``ClinicalRecordAttachments/record(of:attachments:in:)``), and iOS
+    /// limits how many files an app may have open; a delivery can hold any number of clinical records.
+    static let openFileBudget = 32
+
+    /// The refusal of the sample `sourceID`, which is logged without the sample's HealthKit UUID, as that must not propagate
+    /// into logs.
+    private static func refusal(
+        of sourceID: UUID,
+        sampleType: String,
+        reason: HealthKitConversionError
+    ) -> PreparedHealthObservationFHIRPayload.Refusal {
+        let diagnostic = reason.diagnostic
+        logger.error("Grove refused a \(sampleType) sample: \(diagnostic.code) at \(diagnostic.location)")
+        return PreparedHealthObservationFHIRPayload.Refusal(sourceID: sourceID, reason: reason)
+    }
+
+    /// The record `recordProvider` gives for `sample`, or `nil` if Grove refuses it already then, which adds to `refusals`:
+    /// writing a clinical record's FHIR resource into a file refuses what exporting the record would.
+    private static func record(
+        for sample: HKSample,
+        from recordProvider: RecordProvider,
+        refusals: inout [PreparedHealthObservationFHIRPayload.Refusal]
+    ) async throws -> Record? {
+        do {
+            return try await recordProvider.record(for: sample)
+        } catch let reason as HealthKitConversionError {
+            refusals.append(refusal(of: sample.uuid, sampleType: sample.sampleType.identifier, reason: reason))
+            return nil
+        }
+    }
+
+    /// Hands a record's entry to `receive`, with the time span `timeRange` of its sample, or returns the refusal.
     private static func deliver(
         _ export: Export,
         timeRange: Swift::Range<Date>?,
@@ -280,14 +313,12 @@ extension HealthKitFHIRExporter {
             ))
             return nil
         case .refused(let reason):
-            let diagnostic = reason.diagnostic
-            logger.error("Grove refused a \(export.source.typeIdentifier) sample: \(diagnostic.code) at \(diagnostic.location)")
-            return PreparedHealthObservationFHIRPayload.Refusal(sourceID: export.source.uuid, reason: reason)
+            return refusal(of: export.source.uuid, sampleType: export.source.typeIdentifier, reason: reason)
         }
     }
 
-    /// Exports one batch of HealthKit samples in as few exporter calls as ``voltageBudget`` allows, calling
-    /// `receive` with each record's entry as soon as it is produced.
+    /// Exports one batch of HealthKit samples in as few exporter calls as ``voltageBudget`` and ``openFileBudget`` allow,
+    /// calling `receive` with each record's entry as soon as it is produced.
     ///
     /// A sample Grove refuses costs only itself: it is logged and reported in ``HealthKitBatchExport/refusals``. The
     /// records' warnings are counted by kind across every call into ``HealthKitBatchExport/warnings`` and logged once,
@@ -303,6 +334,7 @@ extension HealthKitFHIRExporter {
         var warnings = WarningReport()
         var pending: [Record] = []
         var pendingVoltageMeasurements = 0
+        var pendingOpenFiles = 0
         // Every sample a pending record exports, an ECG's correlated symptoms included, by its UUID.
         var timeRanges: [UUID: Swift::Range<Date>] = [:]
         func flush() async throws {
@@ -319,23 +351,28 @@ extension HealthKitFHIRExporter {
             pending.removeAll(keepingCapacity: true)
             timeRanges.removeAll(keepingCapacity: true)
             pendingVoltageMeasurements = 0
+            pendingOpenFiles = 0
         }
         for sample in samples {
             try Swift::Task.checkCancellation()
             // Exported before the fetch, so the voltages held never exceed the budget but for one ECG larger than it.
             let voltageMeasurements = recordProvider.voltageMeasurements(for: sample)
-            if voltageMeasurements > 0, pendingVoltageMeasurements + voltageMeasurements > Self.voltageBudget {
+            let exceedsVoltageBudget = voltageMeasurements > 0 && pendingVoltageMeasurements + voltageMeasurements > Self.voltageBudget
+            if exceedsVoltageBudget || pendingOpenFiles >= Self.openFileBudget {
                 try await flush()
             }
-            let record = try await recordProvider.record(for: sample)
+            guard let record = try await Self.record(for: sample, from: recordProvider, refusals: &refusals) else {
+                continue
+            }
             timeRanges[sample.uuid] = sample.sampleTimeRange
-            if case let .electrocardiogram(_, voltages: _, symptoms: symptoms) = record {
+            if case let .electrocardiogram(_, voltages: _, symptoms: .samples(symptoms)) = record {
                 for symptom in symptoms {
                     timeRanges[symptom.uuid] = symptom.sampleTimeRange
                 }
             }
             pending.append(record)
             pendingVoltageMeasurements += voltageMeasurements
+            pendingOpenFiles += record.numOpenFiles
         }
         try await flush()
         if !warnings.isEmpty {
@@ -346,6 +383,25 @@ extension HealthKitFHIRExporter {
             logger.info("\(throughput.description)")
         }
         return HealthKitBatchExport(refusals: refusals, warnings: warnings)
+    }
+}
+
+
+extension HealthKitFHIRExporter.Record {
+    /// How many files the record keeps open until it is released.
+    fileprivate var numOpenFiles: Int {
+        if case .clinicalRecord = self { 1 } else { 0 }
+    }
+}
+
+
+extension HealthKitFHIRExporter.Record.ElectrocardiogramSymptoms {
+    /// An ECG's symptoms as GroveHealthKit fetched them.
+    init(_ symptoms: HKElectrocardiogram.CorrelatedSymptoms) {
+        self = switch symptoms {
+        case .samples(let samples): .samples(samples)
+        case .unreadable: .unreadable
+        }
     }
 }
 

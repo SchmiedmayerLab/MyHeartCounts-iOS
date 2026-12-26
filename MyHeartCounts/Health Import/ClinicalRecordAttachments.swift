@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import CryptoKit
 import Foundation
 import GroveFHIRContract
 import GroveHealthKit
@@ -18,10 +19,13 @@ import UniformTypeIdentifiers
 /// The files HealthKit stores with clinical records, such as a clinical note's PDF, and how they travel: each as a raw
 /// entry of the upload archive that carries its record's Bundle, which references it by its path within that archive.
 ///
+/// The FHIR resource of a record with files travels the same way: the record's document states where the resource is, instead
+/// of embedding it. A record without files embeds its resource, as every other record embeds what it states.
+///
 /// A batch's files are copied into one directory the batch owns, in one subdirectory per record, named by the record's
-/// lowercase UUID; each file is named by its SHA-256 and its type's file extension, the name its attachment document
-/// states. Every file of a record is carried, whatever its size: a file HealthKit can't hand over fails the batch, which is
-/// then delivered again, rather than leave its record without it.
+/// lowercase UUID; each file is named by its SHA-256 and its type's file extension, the name its document states. Every file
+/// of a record is carried, whatever its size: a file HealthKit can't hand over fails the batch, which is then delivered
+/// again, rather than leave its record without it.
 enum ClinicalRecordAttachments {
     enum Failure: Error {
         /// A clinical record reached an export that has no directory to copy its files into, so they would be lost.
@@ -76,8 +80,47 @@ enum ClinicalRecordAttachments {
         }
     }
 
-    /// The files ``copy(of:from:into:)`` left for the record whose sample is `sourceID`, ordered by name, as recordings of
-    /// the archive that carries the record; none for a record without files.
+    /// What the exporter takes for `record`, whose files ``copy(of:from:into:)`` returned as `attachments`.
+    ///
+    /// With files, the record's FHIR resource is written beside them, into the record's directory within `attachmentDirectory`,
+    /// under its ``recordingName(sha256:contentType:)``: the exported document only states that name, so the resource would be
+    /// lost if the archive didn't carry it.
+    ///
+    /// - throws: `HealthKitConversionError` for a record Grove refuses, and any other error if the resource can't be written,
+    ///     so the batch fails and is delivered again.
+    static func record(
+        of record: HKClinicalRecord,
+        attachments: [HealthKitFHIRExporter.Record.ClinicalAttachment],
+        in attachmentDirectory: URL
+    ) async throws -> HealthKitFHIRExporter.Record {
+        guard !attachments.isEmpty else {
+            return .sample(record)
+        }
+        // A record without a resource has no digest either, and is refused below.
+        let sha256 = Data(SHA256.hash(data: record.fhirResource?.data ?? Data()))
+        let name = recordingName(sha256: sha256, contentType: .json)
+        let resource = try await HealthKitRecordingFile.clinicalRecordResource(
+            record,
+            relativePath: UploadBatchArchive.path(forName: name, in: .documents),
+            maximumByteCount: Int(Int32.max) // The most Grove takes; a resource is never left out for its size.
+        )
+        let directory = directory(of: record.uuid, in: attachmentDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appending(component: name, directoryHint: .notDirectory)
+        // Created anew: a file of the record with this name holds the same bytes.
+        try Data().write(to: url)
+        let file = try FileHandle(forWritingTo: url)
+        defer {
+            try? file.close()
+        }
+        try resource.file.readChunks { chunk in
+            try file.write(contentsOf: chunk)
+        }
+        return .clinicalRecord(resource, attachments: attachments)
+    }
+
+    /// The files ``copy(of:from:into:)`` and ``record(of:attachments:in:)`` left for the record whose sample is `sourceID`,
+    /// ordered by name, as recordings of the archive that carries the record; none for a record without files.
     static func recordings(of sourceID: UUID, in attachmentDirectory: URL) throws -> [UploadBatchArchive.Recording] {
         let directory = directory(of: sourceID, in: attachmentDirectory)
         guard FileManager.default.fileExists(atPath: directory.path) else {
@@ -100,11 +143,13 @@ enum ClinicalRecordAttachments {
     /// The files live in a directory of the call's own, which is removed once the archives are staged, or the call failed.
     /// The call returns only once every archive is staged, so a batch is acknowledged only once its records and their files
     /// are durably queued for upload.
+    ///
+    /// - parameter recordProvider: Gives the records of `samples`, and leaves their files in the directory it is passed.
     static func exportAndStage( // swiftlint:disable:this function_parameter_count
         _ samples: some Collection<some HKSample>,
         sampleType: String,
         at instant: Date,
-        healthKit: HealthKit,
+        recordProvider: (_ attachmentDirectory: URL) -> HealthKitFHIRExporter.RecordProvider,
         exporter: HealthKitFHIRExporter,
         stage: (URL) async throws -> Void,
         stageUnreadable: (URL) async throws -> Void
@@ -115,7 +160,7 @@ enum ClinicalRecordAttachments {
             export = try await exporter.exportBatch(
                 samples,
                 at: instant,
-                recordProvider: .healthKit(healthKit, attachmentDirectory: attachmentDirectory)
+                recordProvider: recordProvider(attachmentDirectory)
             ) { entry in
                 records.append(HealthUploadBatch.ArchivedRecord(
                     record: try entry.exchangeRecord(),
@@ -159,7 +204,7 @@ extension MyHeartCountsStandard {
                 samples,
                 sampleType: sampleType,
                 at: instant,
-                healthKit: dependencies.healthKit,
+                recordProvider: { .healthKit(dependencies.healthKit, attachmentDirectory: $0) },
                 exporter: exporter
             ) { url in
                 try Swift::Task.checkCancellation()

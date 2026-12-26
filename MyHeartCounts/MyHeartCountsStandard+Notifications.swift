@@ -11,6 +11,7 @@ import Grove
 import GroveFoundation
 import GroveScheduler
 import GroveStudy
+import MHCStudyDefinition
 import OSLog
 @preconcurrency import UserNotifications
 
@@ -45,5 +46,22 @@ extension MyHeartCountsStandard: NotificationHandler {
         default:
             break
         }
+    }
+}
+
+
+extension MyHeartCountsStandard: SchedulerNotificationsConstraint {
+    /// Leaves out the reminders of ECG tasks while the app hides them, since the participant has no Apple Watch paired.
+    @MainActor
+    func shouldScheduleNotifications(for task: borrowing GroveScheduler.Task) async -> Bool {
+        guard task.category == .customActiveTask(.ecg) else {
+            return true
+        }
+        return await ecgTaskCompletion?.hidesECGTasks != true
+    }
+    
+    @MainActor
+    func notificationContent(for task: borrowing GroveScheduler.Task, content: borrowing UNMutableNotificationContent) {
+        // the default content is fine
     }
 }

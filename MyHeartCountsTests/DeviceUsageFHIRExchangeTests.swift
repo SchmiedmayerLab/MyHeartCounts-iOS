@@ -152,9 +152,10 @@ struct DeviceUsageFHIRExchangeTests {
         let subject = try Self.subject
         return try SensorKitBatchPublication(
             sensor: Sensor.deviceUsage,
-            batchInfo: SensorKit.BatchInfo(
+            batchInfo: .testing(
+                sensor: Sensor.deviceUsage,
                 timeRange: Self.timestamp..<Self.timestamp.addingTimeInterval(600),
-                device: SensorKit.DeviceInfo(SRDevice.current),
+                device: SRDevice.current,
                 acquisitionBatch: SensorKit.AcquisitionBatchCoordinate(
                     cursorTimestamp: Self.timestamp,
                     resetGeneration: 2,
