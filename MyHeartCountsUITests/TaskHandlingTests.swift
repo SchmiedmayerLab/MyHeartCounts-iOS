@@ -35,6 +35,26 @@ final class TaskHandlingTests: MHCTestCase, @unchecked Sendable {
     }
     
     
+    func testECGTasksAreHiddenWithoutAppleWatch() throws {
+        try launchAppAndEnrollIntoStudy(extraLaunchArgs: ["--simulateNoPairedAppleWatch"])
+        goToTab(.upcoming)
+        app.navigationBars["Tasks"].buttons["Perform Always Available Task"].tap()
+        XCTAssert(app.buttons["Six-Minute Walk Test"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["ECG"].exists)
+        app.buttons["Six-Minute Walk Test"].tap()
+        XCTAssert(app.buttons["Start Test"].waitForExistence(timeout: 2))
+        app.navigationBars.buttons["Close"].tap()
+        
+        // the same position at which `testECG` finds the scheduled ECG task
+        app.swipeUp()
+        XCTAssertFalse(app.collectionViews.buttons["Take ECG"].waitForExistence(timeout: 2))
+        
+        goToTab(.stats)
+        XCTAssert(app.buttons["MHC:EngagementTile:TimedWalkTests"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["MHC:EngagementTile:ECGs"].exists)
+    }
+    
+    
     func testHomeTabTaskSheetLifetime() throws {
         try launchAppAndEnrollIntoStudy()
         goToTab(.home)

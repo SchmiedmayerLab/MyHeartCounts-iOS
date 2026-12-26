@@ -99,6 +99,7 @@ final class MyHeartCountsDelegate: GroveAppDelegate {
             DemoSetup()
             ParticipationStatsProvider()
             AchievementsManager()
+            ECGTaskCompletion()
         }
     }
     

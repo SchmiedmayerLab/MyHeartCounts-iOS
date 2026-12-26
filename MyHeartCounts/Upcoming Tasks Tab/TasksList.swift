@@ -88,6 +88,8 @@ struct TasksList: View {
     
     @Environment(\.calendar) private var cal
     @Environment(StudyManager.self) private var studyManager
+    @Environment(Scheduler.self) private var scheduler
+    @Environment(ECGTaskCompletion.self) private var ecgTaskCompletion
     @PerformTask private var performTask
     
     private let mode: Mode
@@ -95,6 +97,7 @@ struct TasksList: View {
     private let headerConfig: HeaderConfig
     private let eventGroupingConfig: EventGroupingConfig
     private let noTasksMessageLabels: NoTasksMessageLabels
+    private let eventFilter: (@MainActor (Event) -> Bool)?
     
     var body: some View {
         header
@@ -152,64 +155,52 @@ struct TasksList: View {
         case let .upcoming(includeIndefinitePastTasks, showFallbackTasks):
             if includeIndefinitePastTasks, let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
                 UpcomingEventsQueryWithMissedPastEvents(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
-                    Impl(
-                        events: events,
-                        showFallbackTasks: showFallbackTasks,
-                        eventGroupingConfig: eventGroupingConfig,
-                        noTasksMessageLabels: noTasksMessageLabels
-                    ) {
-                        handleAction($0)
-                    }
+                    makeList(for: events, showFallbackTasks: showFallbackTasks)
                 }
             } else {
                 UpcomingEventsQuery(effectiveTimeRange) { events in
-                    Impl(
-                        events: events,
-                        showFallbackTasks: showFallbackTasks,
-                        eventGroupingConfig: eventGroupingConfig,
-                        noTasksMessageLabels: noTasksMessageLabels
-                    ) {
-                        handleAction($0)
-                    }
+                    makeList(for: events, showFallbackTasks: showFallbackTasks)
                 }
             }
         case .missed:
             if let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
                 MissedEventsQuery(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
-                    Impl(
-                        events: events,
-                        showFallbackTasks: false,
-                        eventGroupingConfig: eventGroupingConfig,
-                        noTasksMessageLabels: noTasksMessageLabels
-                    ) {
-                        handleAction($0)
-                    }
+                    makeList(for: events, showFallbackTasks: false)
                 }
             } else {
-                Impl(
-                    events: [],
-                    showFallbackTasks: false,
-                    eventGroupingConfig: eventGroupingConfig,
-                    noTasksMessageLabels: noTasksMessageLabels
-                ) {
-                    handleAction($0)
-                }
+                makeList(for: [], showFallbackTasks: false)
             }
         }
     }
     
+    /// - parameter eventFilter: Limits the list to the events that satisfy the filter.
+    ///     A filtered list doesn't replace missing events with the always-available tasks, since these might not satisfy the filter.
     init(
         mode: Mode,
         timeRange: TimeRange,
         headerConfig: HeaderConfig = .timeRange(subtitle: .automatic),
         eventGroupingConfig: EventGroupingConfig,
-        noTasksMessageLabels: NoTasksMessageLabels
+        noTasksMessageLabels: NoTasksMessageLabels,
+        eventFilter: (@MainActor (Event) -> Bool)? = nil
     ) {
         self.mode = mode
         self.timeRange = timeRange
         self.headerConfig = headerConfig
         self.eventGroupingConfig = eventGroupingConfig
         self.noTasksMessageLabels = noTasksMessageLabels
+        self.eventFilter = eventFilter
+    }
+    
+    private func makeList(for events: [Event], showFallbackTasks: Bool) -> some View {
+        let events = events.filter { !ecgTaskCompletion.isHidden($0) && eventFilter?($0) ?? true }
+        return Impl(
+            events: events,
+            showFallbackTasks: showFallbackTasks || (events.isEmpty && eventFilter == nil),
+            eventGroupingConfig: eventGroupingConfig,
+            noTasksMessageLabels: noTasksMessageLabels
+        ) {
+            handleAction($0)
+        }
     }
 }
 
@@ -231,6 +222,10 @@ extension TasksList {
         shouldComplete: Bool
     ) {
         let completeEvent = {
+            // the task might have been completed elsewhere while it was being performed, e.g. an ECG task by `ECGTaskCompletion`.
+            guard scheduler.isStillOpen(event) else {
+                return
+            }
             do {
                 try event.complete()
             } catch {
@@ -238,15 +233,8 @@ extension TasksList {
             }
         }
         switch action {
-        case .presentInformationalStudyComponent(let component):
-            guard let enrollment = studyManager.enrollment(withId: context.enrollmentId),
-                  let studyBundle = enrollment.studyBundle,
-                  let article = Article(
-                    component,
-                    in: studyBundle,
-                    locale: studyManager.preferredLocale,
-                    studyVariant: DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
-                  ) else {
+        case .presentInformationalStudyComponent:
+            guard let article = studyManager.article(for: event) else {
                 logger.error("Error fetching & loading & procesing Article")
                 return
             }
@@ -304,6 +292,44 @@ extension TasksList {
                 logger.warning("Unhandled custom active task: \(component.activeTask.identifier)")
             }
         }
+    }
+}
+
+
+extension Scheduler {
+    /// Whether an event's occurrence still exists, and hasn't been completed yet.
+    ///
+    /// An `Event` value doesn't learn about changes made through another `Event` value: its occurrence might have been completed since,
+    /// or replaced by a new version of its task (e.g., completing a study task can schedule the task's next occurrence as a new version).
+    /// Completing such an `Event` value would add an outcome for an occurrence that is already done, or no longer exists.
+    func isStillOpen(_ event: Event) -> Bool {
+        // the range needs to extend past the time the event's task version became effective, which can be after the occurrence:
+        // e.g., a task scheduled for the moment of enrollment only gets created a bit later.
+        // all task versions effective in the range are considered, each only for the occurrences it is responsible for,
+        // so an occurrence that a newer version replaced isn't found.
+        let start = event.occurrence.start
+        let range = start..<max(start, event.task.effectiveFrom).addingTimeInterval(1)
+        let taskId = event.task.id
+        let events = (try? queryEvents(for: range, predicate: #Predicate<Task> { $0.id == taskId })) ?? []
+        return events.contains { $0.id == event.id && !$0.isCompleted }
+    }
+}
+
+
+extension StudyManager {
+    /// The article that an event asks the participant to read. `nil` if the event isn't about an article, or if the article can't be loaded.
+    func article(for event: Event) -> Article? {
+        guard let context = event.task.studyContext,
+              let studyBundle = enrollment(withId: context.enrollmentId)?.studyBundle,
+              case .presentInformationalStudyComponent(let component) = event.task.studyScheduledTaskAction else {
+            return nil
+        }
+        return Article(
+            component,
+            in: studyBundle,
+            locale: preferredLocale,
+            studyVariant: DeferredConfigLoading.currentStudyVariant.effective(fallback: .stanford)
+        )
     }
 }
 
@@ -467,7 +493,7 @@ extension TasksList {
                     )
                 }
             }
-            if showFallbackTasks || events.isEmpty {
+            if showFallbackTasks {
                 UpcomingTasksTab.sectionHeader(
                     title: "Other Tasks",
                     subtitle: "Always Available"

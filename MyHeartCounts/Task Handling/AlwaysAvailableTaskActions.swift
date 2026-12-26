@@ -21,6 +21,7 @@ import SwiftUI
 @MainActor
 struct AlwaysAvailableTaskActions: DynamicProperty {
     @Environment(StudyManager.self) private var studyManager
+    @Environment(ECGTaskCompletion.self) private var ecgTaskCompletion
     @AccountFeatureFlagQuery(.isDebugModeEnabled) private var debugModeEnabled
     @AccountFeatureFlagQuery(.isNotClearedForPhysicalActivity) private var isNotClearedForPhysicalActivity
     
@@ -32,7 +33,9 @@ struct AlwaysAvailableTaskActions: DynamicProperty {
     func taskActions(excludingBasedOn events: [Event] = []) -> [[PerformTask.Task.Action]] {
         // All actions we want to offer as "always available"
         let allActions: [[PerformTask.Task.Action]] = Array {
-            [.ecg]
+            if !ecgTaskCompletion.hidesECGTasks {
+                [.ecg]
+            }
             if isNotClearedForPhysicalActivity {
                 [.timedWalkTest(.sixMinuteWalkTest)]
             } else {

@@ -155,13 +155,13 @@ struct ParticipationStatsTests {
         var inputs = ParticipationStatsProvider.HealthSnapshots()
         let completed = ElectrocardiogramStatsSample(id: "done", date: date(1), endDate: date(2))
         let unfinished = ElectrocardiogramStatsSample(id: "future", date: date(2), endDate: date(4))
-        #expect(inputs.ecgCount(before: date(3)) == nil)
+        #expect(inputs.recordedECGs(before: date(3)) == nil)
         inputs.ecgs = snapshot([completed, unfinished])
-        #expect(inputs.ecgCount(before: date(3)) == 1)
+        #expect(inputs.recordedECGs(before: date(3))?.count == 1)
         inputs.ecgs = snapshot([completed, unfinished])
-        #expect(inputs.ecgCount(before: date(3)) == 1)
+        #expect(inputs.recordedECGs(before: date(3))?.count == 1)
         inputs.ecgs = snapshot([unfinished])
-        #expect(inputs.ecgCount(before: date(3)) == 0)
+        #expect(inputs.recordedECGs(before: date(3))?.isEmpty == true)
         inputs.workouts = snapshot([
             WorkoutStatsSample(id: "done", date: date(1), endDate: date(2), duration: 600, activityType: .walking),
             WorkoutStatsSample(id: "future", date: date(2), endDate: date(4), duration: 1_000, activityType: .running)
@@ -170,6 +170,21 @@ struct ParticipationStatsTests {
         #expect(health.workoutInfo?.numWorkouts == 1)
         #expect(health.workoutInfo?.totalDuration.value == 600)
         #expect(health.highlights.longestWorkout?.activityType == .walking)
+    }
+
+    @Test
+    func missingECGsAreOnlyReportedOnceTheyAreKnownToBeMissing() {
+        var inputs = ParticipationStatsProvider.HealthSnapshots()
+        #expect(inputs.recordedECGs(before: date(3)) == nil) // not loaded yet
+        inputs.ecgs = snapshot([], isFromCache: true)
+        #expect(inputs.recordedECGs(before: date(3)) == nil) // the server might have some
+        inputs.ecgs = snapshot([], diagnostics: [.invalidDocumentCount(1)])
+        #expect(inputs.recordedECGs(before: date(3)) == nil) // the unreadable document might contain some
+        inputs.ecgs = snapshot([])
+        #expect(inputs.recordedECGs(before: date(3))?.isEmpty == true)
+        let ecg = ElectrocardiogramStatsSample(id: "ecg", date: date(1), endDate: date(2))
+        inputs.ecgs = snapshot([ecg], isFromCache: true)
+        #expect(inputs.recordedECGs(before: date(3)) == [ecg])
     }
 
     private func date(_ hour: Double) -> Date {
@@ -191,7 +206,11 @@ struct ParticipationStatsTests {
         )
     }
 
-    private func snapshot<Element>(_ elements: [Element], diagnostics: [StatsStore.Diagnostic] = []) -> StatsStore.Snapshot<Element> {
-        .init(elements: elements, diagnostics: diagnostics, contributingSourceIDs: [], isFromCache: false, hasPendingWrites: false)
+    private func snapshot<Element>(
+        _ elements: [Element],
+        diagnostics: [StatsStore.Diagnostic] = [],
+        isFromCache: Bool = false
+    ) -> StatsStore.Snapshot<Element> {
+        .init(elements: elements, diagnostics: diagnostics, contributingSourceIDs: [], isFromCache: isFromCache, hasPendingWrites: false)
     }
 }

@@ -10,6 +10,7 @@
 
 import Foundation
 import GroveFoundation
+import GroveScheduler
 import GroveStudy
 import GroveViews
 import SFSafeSymbols
@@ -35,9 +36,13 @@ struct ParticipationStatsView: View {
     @Environment(AchievementsManager.self) private var achievementsManager
     
     private let enrollment: StudyEnrollment
+    private let infoButtonPlacement: ToolbarItemPlacement
     @State private var loadedStats: LoadedStats?
     @State private var refreshID = UUID()
     @State private var isShowingExplainerSheet = false
+    /// The info sheet's height; starts as an estimate and is then set to fit the sheet's content.
+    @State private var explainerSheetHeight: CGFloat = 300
+    @State private var engagementDestination: EngagementSection.Destination?
     
     private var stats: ParticipationStatsProvider.Stats? {
         guard let loadedStats, loadedStats.identity == statsProvider.refreshIdentity(for: enrollment) else {
@@ -49,9 +54,7 @@ struct ParticipationStatsView: View {
     var body: some View {
         Form {
             EnrollmentStatsSection(enrollmentDate: enrollment.enrollmentDate)
-            TiledSection("Engagement"/*, symbol: .checklistChecked*/) {
-                engagementSection(using: stats)
-            }
+            EngagementSection(enrollment: enrollment, stats: stats, destination: $engagementDestination)
             TiledSection("Health Totals"/*, symbol: .heartFill*/) {
                 healthTotalsSection(using: stats?.health)
             }
@@ -83,7 +86,7 @@ struct ParticipationStatsView: View {
             try? await achievementsManager.refresh()
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: infoButtonPlacement) {
                 Button {
                     isShowingExplainerSheet = true
                 } label: {
@@ -92,34 +95,65 @@ struct ParticipationStatsView: View {
                 }
             }
         }
+        // adaptive: these sheets can present further sheets, e.g. a survey (see `OSQuirks.firstLevelSheetRehosting`)
+        .adaptiveSheet(item: $engagementDestination) { destination in
+            NavigationStack {
+                engagementSheet(for: destination)
+                    .taskPerformingAnchor()
+            }
+        }
         .sheet(isPresented: $isShowingExplainerSheet) {
             NavigationStack {
-                ScrollView {
-                    Text("PARTICIPATION_STATS_EXPLAINER(enrollmentDate: \(enrollment.enrollmentDate, format: .dateTime))")
-                    // Note that leaving the study (e.g., by deleting the app or logging out) and re-enrolling will reset some of the engagement-related statistics.
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
+                Form {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Stats and Achievements")
+                            .font(.title3.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        Text("PARTICIPATION_STATS_EXPLAINER(enrollmentDate: \(enrollment.enrollmentDate, format: .dateTime))")
+                        // Note that leaving the study (e.g., by deleting the app or logging out) and re-enrolling will reset some of the engagement-related statistics.
+                            .font(.subheadline)
+                    }
+                    .padding(.vertical, 8)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    // The height that fits the content: the top inset is the navigation bar. The bottom safe area is left out,
+                    // since a sheet's detent height doesn't include it (see `UISheetPresentationController.Detent.custom`).
+                    // Taller than the screen allows (e.g., with very large text), the sheet stops at its maximum and scrolls.
+                    guard geometry.contentSize.height > 0 else {
+                        return 0
+                    }
+                    return geometry.contentInsets.top + geometry.contentSize.height
+                } action: { _, height in
+                    if height > 0 {
+                        explainerSheetHeight = height
+                    }
                 }
                 .navigationTitle("Info")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .primaryAction) {
                         DismissButton()
                     }
                 }
             }
+            .presentationDetents([.height(explainerSheetHeight)])
+            .presentationDragIndicator(.visible)
         }
     }
     
-    init(enrollment: StudyEnrollment) {
+    init(enrollment: StudyEnrollment, infoButtonPlacement: ToolbarItemPlacement = .primaryAction) {
         self.enrollment = enrollment
+        self.infoButtonPlacement = infoButtonPlacement
     }
     
     private func observeStats() async {
         let identity = statsProvider.refreshIdentity(for: enrollment)
         let refreshID = self.refreshID
         do {
-            for try await stats in statsProvider.updates(for: enrollment) {
+            // This runs every time the view appears. Starting with the already loaded stats (`self.stats` is `nil` if they belong
+            // to a different identity) keeps their values on screen until the new ones arrive.
+            for try await stats in statsProvider.updates(for: enrollment, startingWith: self.stats) {
                 guard !Swift::Task.isCancelled, self.refreshID == refreshID,
                       identity == statsProvider.refreshIdentity(for: enrollment) else {
                     return
@@ -140,62 +174,17 @@ struct ParticipationStatsView: View {
 
 extension ParticipationStatsView {
     @ViewBuilder
-    private func engagementSection( // swiftlint:disable:this function_body_length
-        using stats: ParticipationStatsProvider.Stats?
-    ) -> some View {
-        StatCard(
-            title: "Tasks Done",
-            value: stats?.taskEngagement.totalCompleted,
-            format: .number,
-            symbol: .checkmarkCircleFill,
-            accentColor: .accentColor
-        )
-        if let appEngagement = stats?.appEngagement {
-            StatCard(
-                title: "Current Streak",
-                value: appEngagement.currentLaunchAppStreak,
-                format: .weekCount,
-                symbol: .flameFill,
-                accentColor: .orange
-            )
-            if appEngagement.longestLaunchAppStreak >= 2 {
-                StatCard(
-                    title: "Longest Streak",
-                    value: appEngagement.longestLaunchAppStreak,
-                    format: .weekCount,
-                    symbol: .trophyFill,
-                    accentColor: .yellow
-                )
-            }
+    private func engagementSheet(for destination: EngagementSection.Destination) -> some View {
+        switch destination {
+        case .tasks:
+            EngagementTasksList(title: "Tasks", category: nil, enrollment: enrollment)
+        case .surveys:
+            EngagementTasksList(title: "Surveys", category: .questionnaire, enrollment: enrollment)
+        case .articles:
+            EngagementTasksList(title: "Articles", category: .informational, enrollment: enrollment)
+        case .timedWalkTests:
+            PastTimedWalkTestResults()
         }
-        StatCard(
-            title: "Surveys Answered",
-            value: stats?.taskEngagement.questionnairesCompleted,
-            format: .number,
-            symbol: .listClipboardFill,
-            accentColor: .purple
-        )
-        StatCard(
-            title: "Articles Read",
-            value: stats?.taskEngagement.articlesRead,
-            format: .number,
-            symbol: .bookFill,
-            accentColor: .brown
-        )
-        StatCard(
-            title: "ECGs Recorded",
-            value: stats?.taskEngagement.ecgsRecorded,
-            format: .number,
-            symbol: .waveformPathEcgRectangle,
-            accentColor: .red
-        )
-        StatCard(
-            title: "Walk / Run Tests",
-            value: stats?.taskEngagement.walkRunTestsCompleted,
-            format: .number,
-            symbol: .figureWalk,
-            accentColor: .blue
-        )
     }
     
     @ViewBuilder
@@ -538,7 +527,7 @@ private struct EnrollmentStatsSection: View {
 }
 
 
-private struct StatCard: View {
+struct StatCard: View {
     enum Format {
         case number
         case compactNumber
@@ -706,46 +695,5 @@ private struct FunFactCard: View {
 extension Measurement {
     func value(in unit: UnitType) -> Double where UnitType: Dimension {
         self.converted(to: unit).value
-    }
-}
-
-
-// MARK: TMP
-
-/// A Button that presents a sheet with the participation stats & achievements.
-///
-/// - Note: This button is only functional if there exists at least one study enrollment.
-///     Otherwise, the button will be disabled and not do anything.
-struct ParticipationStatsButton: View {
-    // Important: we currently assume that there is only ever at most one enrollment, and that that enrollment will always be the MHC one.
-    // this is correct currently, bc we don't have sub-studies yet, but might change at some point down the road.
-    @StudyManagerQuery private var enrollments: [StudyEnrollment]
-    @State private var showStats = false
-    
-    private var enrollment: StudyEnrollment? {
-        enrollments.first
-    }
-    
-    var body: some View {
-        Button {
-            showStats = true
-        } label: {
-            Label(symbol: .medalStar) {
-                Text("Stats and Achievements")
-            }
-        }
-        .disabled(enrollment == nil)
-        .sheet(isPresented: $showStats) {
-            if let enrollment {
-                NavigationStack {
-                    ParticipationStatsView(enrollment: enrollment)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                DismissButton()
-                            }
-                        }
-                }
-            }
-        }
     }
 }

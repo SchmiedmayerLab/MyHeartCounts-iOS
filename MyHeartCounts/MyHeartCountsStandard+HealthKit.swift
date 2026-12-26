@@ -87,6 +87,10 @@ extension MyHeartCountsStandard: HealthKitConstraint {
         _ addedSamples: some Collection<Sample> & Sendable,
         ofType sampleType: SampleType<Sample>
     ) async throws -> HealthKitAnchorCommitAction? {
+        if sampleType.id == SampleType.electrocardiogram.id {
+            let dates = addedSamples.map(\.startDate)
+            await ecgTaskCompletion?.handleNewECGs(recordedAt: dates)
+        }
         try await Self.handleNewSamples(addedSamples, through: healthObservationUploadDependencies)
         return nil
     }
@@ -116,7 +120,9 @@ extension MyHeartCountsStandard {
 
     enum HealthObservationUploadStrategy {
         case queueLocally
-        @available(*, deprecated, message: "Will be removed in a future update!")
+        /// Directly writes the observation to firestore, as a document
+        ///
+        /// - Note: Should be used sparingly; the default upload path should be ``queueLocally`` or ``firebaseStorage``.
         case directFirestore
         case firebaseStorage
         /// Clinical records: exported with the files HealthKit stores with them, and uploaded as

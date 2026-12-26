@@ -20,6 +20,13 @@ import WatchConnectivity
 @Observable
 @MainActor
 final class WatchConnection: NSObject, Module, EnvironmentAccessible, Sendable {
+    enum PairingState: String, Sendable {
+        /// WatchConnectivity has never told the app whether an Apple Watch is paired.
+        case unknown
+        case paired
+        case notPaired
+    }
+    
     // swiftlint:disable attributes
     @ObservationIgnored @Dependency(HealthKit.self) private var healthKit
     // swiftlint:enable attributes
@@ -28,6 +35,10 @@ final class WatchConnection: NSObject, Module, EnvironmentAccessible, Sendable {
     ///
     /// - Note: This value being true might not necessarily mean that the Apple Watch is actually currently reachable and connected.
     private(set) var userHasWatch = false
+    /// Whether the user has an Apple Watch paired with their iPhone, as far as WatchConnectivity has told the app.
+    ///
+    /// Unlike ``userHasWatch``, this tells "no Apple Watch" apart from "not known yet", and starts out with the state from the previous launch.
+    private(set) var pairingState = WatchConnection.lastKnownPairingState
     /// Indicates whether the current app's counterpart Apple Watch app is currently reachable and can receive/send messages.
     private(set) var isWatchAppReachable = false
     /// Indicates whether the current app's counterpart Apple Watch app is currently installed.
@@ -73,6 +84,44 @@ extension WatchWorkoutKind {
 }
 
 
+extension WatchConnection {
+    /// The ``pairingState`` to start out with, until WatchConnectivity tells the app the current one.
+    private static var lastKnownPairingState: PairingState {
+        FeatureFlags.simulateNoPairedAppleWatch ? .notPaired : LocalPreferencesStore.standard[.lastKnownWatchPairingState]
+    }
+    
+    private func updatePairingState() {
+        // while the session isn't activated, e.g. since the user is switching to another Apple Watch, the last known state remains.
+        guard wcSession.activationState == .activated, !FeatureFlags.simulateNoPairedAppleWatch else {
+            return
+        }
+        let newValue: PairingState
+        if wcSession.isPaired {
+            newValue = .paired
+        } else {
+            #if targetEnvironment(simulator)
+            // a simulator usually has no Apple Watch, but ECGs can still be added in its Health app.
+            newValue = .unknown
+            #else
+            newValue = .notPaired
+            #endif
+        }
+        LocalPreferencesStore.standard[.lastKnownWatchPairingState] = newValue
+        if pairingState != newValue {
+            pairingState = newValue
+        }
+    }
+}
+
+
+extension LocalPreferenceKeys {
+    fileprivate static let lastKnownWatchPairingState = LocalPreferenceKey<WatchConnection.PairingState>(
+        "lastKnownWatchPairingState",
+        default: .unknown
+    )
+}
+
+
 extension WatchConnection: WCSessionDelegate {
     nonisolated private func updateStateRelatedProperties() {
         Task { @MainActor in
@@ -82,6 +131,7 @@ extension WatchConnection: WCSessionDelegate {
                 }
             }
             update(\.userHasWatch, \.isPaired)
+            updatePairingState()
             update(\.isWatchAppInstalled, \.isWatchAppInstalled)
             update(\.isWatchAppReachable, \.isReachable)
         }

@@ -51,6 +51,7 @@ actor MyHeartCountsStandard: Standard, EnvironmentAccessible, AccountNotifyConst
     @Dependency(NotificationsManager.self) private var notificationsManager
     @Dependency(AppState.self) private var appState
     @Dependency(AchievementsManager.self) var achievementsManager: AchievementsManager?
+    @Dependency(ECGTaskCompletion.self) var ecgTaskCompletion: ECGTaskCompletion?
     @Dependency(HealthKitStatsCalculator.self) private var healthKitStatsCalc: HealthKitStatsCalculator?
     @Dependency(StatsStore.self) private var statsStore: StatsStore?
     @Application(\.registerRemoteNotifications) private var registerRemoteNotifications

@@ -101,6 +101,11 @@ enum FeatureFlags {
     static var disableOnboardingResetWithoutEnrollment: Bool {
         LaunchOptions.launchOptions[.disableOnboardingResetWithoutEnrollment]
     }
+
+    /// Makes the app behave as if the participant had no Apple Watch paired, e.g. to test that ECG tasks are hidden then.
+    static var simulateNoPairedAppleWatch: Bool {
+        LaunchOptions.launchOptions[.simulateNoPairedAppleWatch]
+    }
 }
 
 
@@ -120,4 +125,5 @@ extension LaunchOptions {
     static let sensorKitMinimumFetchInterval = LaunchOption<TimeInterval>("--sensorKitMinimumFetchInterval", default: 12 * TimeConstants.hour)
     /// Stages every file upload as usual, but never performs any of them; for measuring how much a workload stages.
     static let disableFileUploads = LaunchOption<Bool>("--disableFileUploads", default: false)
+    static let simulateNoPairedAppleWatch = LaunchOption<Bool>("--simulateNoPairedAppleWatch", default: false)
 }
