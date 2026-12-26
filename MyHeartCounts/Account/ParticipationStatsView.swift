@@ -67,8 +67,6 @@ struct ParticipationStatsView: View {
             }
             funFactsSection()
         }
-        .navigationTitle("Stats and Achievements")
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: ObservationIdentity(query: statsProvider.refreshIdentity(for: enrollment), refreshID: refreshID)) {
             await observeStats()
         }
