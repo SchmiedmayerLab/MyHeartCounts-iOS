@@ -55,6 +55,7 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
     @ObservationIgnored @Dependency(ConsentManager.self) private var consentManager: ConsentManager?
     @ObservationIgnored @Dependency(StudyManager.self) private var studyManager: StudyManager?
     @ObservationIgnored @Dependency(HealthKitStatsCalculator.self) private var healthKitStats: HealthKitStatsCalculator?
+    @ObservationIgnored @Dependency(DemoSetup.self) private var demoSetup
     // swiftlint:enable attributes
     
     @ObservationIgnored private let config: Config = LaunchOptions.launchOptions[.setupTestEnvironment]
@@ -257,9 +258,13 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
         // this is important, bc if we're developing locally the study bundle might've been updated since the last time the app was launched.
         let studyBundle = try await studyBundleLoader.update()
         logger.notice("Enrolling test environment into study bundle")
-        let accessReqs = MyHeartCountsStandard.baselineHealthAccessReqs.merging(
+        var accessReqs = MyHeartCountsStandard.baselineHealthAccessReqs.merging(
             with: .init(read: studyBundle.studyDefinition.allCollectedHealthData(includingOptionalSampleTypes: true).exceptClinicalRecordTypes())
         )
+        if FeatureFlags.isTakingDemoScreenshots {
+            // Asks for everything at once: if a second sheet directly followed the first one, the UI test couldn't tell them apart.
+            accessReqs = accessReqs.merging(with: demoSetup.healthKitAccessRequirements)
+        }
         desc = "\(#function) will ask for regular HK auth"
         try await healthKit.askForAuthorization(for: accessReqs)
         desc = "\(#function) will enroll"
@@ -327,6 +332,13 @@ final class SetupTestEnvironment: Module, EnvironmentAccessible, Sendable {
             // the blood pressure auth issue in 26.5/6 causes the HealthKitStatsCalc's initial run to not correctly cancel despite all sample types being undetermined
             // (blood pressure simply returns empty results; all others throw an error indicating that the fetch failed).
             // we could alternatively also solve this by unconditionally forcing a hard cancel-and-restart upon study enrollment.
+            healthKitStats?.stop()
+            healthKitStats?.start()
+        }
+        if FeatureFlags.isTakingDemoScreenshots {
+            desc = "\(#function) will add demo data"
+            try await demoSetup.addDemoData()
+            // its first queries can run before the app has access to the Health data, in which case they'd miss the demo data.
             healthKitStats?.stop()
             healthKitStats?.start()
         }

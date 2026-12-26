@@ -22,6 +22,7 @@ Key features include:
 - Active tasks, for example a Six Minute Walk Test and a Twelve Minute Run Test
 - Automatic data collection through Apple’s SensorKit and HealthKit frameworks
 - MHC Heart Health Dashboard, which provides an overview of the participant’s overall health, computed from eight metrics read from HealthKit and survey responses
+- Stats and Achievements, which show what the participant has contributed to the study so far
 - Physical Activity Trial with personalized coaching messages
 - Large Language Model (LLM) generated personalized physical activity nudges
 
@@ -63,6 +64,15 @@ Key features include:
     <td align="center">Active Tasks (6 Minute Walk Test and 12 Minute Run Test)</td>
     <td align="center">Detailed Health Stats</td>
     <td align="center">Spanish Language Support</td>
+  </tr>
+  <tr>
+    <td align="center" width="33.33333%">
+      <img src="assets/screenshots/stats.png#gh-light-mode-only" width="80%"/>
+      <img src="assets/screenshots/stats~dark.png#gh-dark-mode-only" width="80%"/>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">Stats and Achievements</td>
   </tr>
 </table>
 

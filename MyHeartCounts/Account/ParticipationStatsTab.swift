@@ -15,7 +15,8 @@ import SwiftUI
 /// The tab showing the participation stats and achievements.
 struct ParticipationStatsTab: RootViewTab {
     static var tabTitle: LocalizedStringResource {
-        // intentionally shorter than the navigation title ("Stats and Achievements"), so that it fits in the tab bar item.
+        // intentionally shorter than "Stats and Achievements", so that it fits both in the tab bar item,
+        // and as a large navigation title on smaller iPhones.
         "Stats"
     }
     static var tabSymbol: SFSymbol { .medalStar }
@@ -33,6 +34,8 @@ struct ParticipationStatsTab: RootViewTab {
                     ContentUnavailableView("Study not available", systemSymbol: Self.tabSymbol)
                 }
             }
+            .navigationTitle(String(localized: Self.tabTitle))
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 accountToolbarItem
             }

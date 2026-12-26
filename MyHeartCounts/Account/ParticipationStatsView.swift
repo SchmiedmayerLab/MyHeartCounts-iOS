@@ -44,6 +44,10 @@ struct ParticipationStatsView: View {
     @State private var explainerSheetHeight: CGFloat = 300
     @State private var engagementDestination: EngagementSection.Destination?
     
+    private var enrollmentDate: Date {
+        FeatureFlags.isTakingDemoScreenshots ? DemoParticipationStats.enrollmentDate : enrollment.enrollmentDate
+    }
+    
     private var stats: ParticipationStatsProvider.Stats? {
         guard let loadedStats, loadedStats.identity == statsProvider.refreshIdentity(for: enrollment) else {
             return nil
@@ -53,7 +57,7 @@ struct ParticipationStatsView: View {
 
     var body: some View {
         Form {
-            EnrollmentStatsSection(enrollmentDate: enrollment.enrollmentDate)
+            EnrollmentStatsSection(enrollmentDate: enrollmentDate)
             EngagementSection(enrollment: enrollment, stats: stats, destination: $engagementDestination)
             TiledSection("Health Totals"/*, symbol: .heartFill*/) {
                 healthTotalsSection(using: stats?.health)
@@ -63,8 +67,6 @@ struct ParticipationStatsView: View {
             }
             funFactsSection()
         }
-        .navigationTitle("Stats and Achievements")
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: ObservationIdentity(query: statsProvider.refreshIdentity(for: enrollment), refreshID: refreshID)) {
             await observeStats()
         }
@@ -109,7 +111,7 @@ struct ParticipationStatsView: View {
                         Text("Stats and Achievements")
                             .font(.title3.weight(.semibold))
                             .accessibilityAddTraits(.isHeader)
-                        Text("PARTICIPATION_STATS_EXPLAINER(enrollmentDate: \(enrollment.enrollmentDate, format: .dateTime))")
+                        Text("PARTICIPATION_STATS_EXPLAINER(enrollmentDate: \(enrollmentDate, format: .dateTime))")
                         // Note that leaving the study (e.g., by deleting the app or logging out) and re-enrolling will reset some of the engagement-related statistics.
                             .font(.subheadline)
                     }

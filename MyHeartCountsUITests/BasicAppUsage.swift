@@ -22,7 +22,7 @@ final class BasicAppUsage: MHCTestCase, @unchecked Sendable {
         goToTab(.heartHealth)
         XCTAssert(app.navigationBars.staticTexts["MHC Heart Health"].waitForExistence(timeout: 2))
         goToTab(.stats)
-        XCTAssert(app.navigationBars.staticTexts["Stats and Achievements"].waitForExistence(timeout: 2))
+        XCTAssert(app.navigationBars.staticTexts["Stats"].waitForExistence(timeout: 2))
     }
     
     

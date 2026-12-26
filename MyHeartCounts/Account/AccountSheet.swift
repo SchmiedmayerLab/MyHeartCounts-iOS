@@ -207,6 +207,8 @@ struct AccountSheet: View {
         }
         NavigationLink("View Participation Stats") {
             ParticipationStatsView(enrollment: enrollment)
+                .navigationTitle("Stats and Achievements")
+                .navigationBarTitleDisplayMode(.inline)
                 .taskPerformingAnchor()
         }
         trialToggles
