@@ -141,8 +141,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SchmiedmayerLab/MyHeartCounts-StudyDefinitions.git",
       "state" : {
-        "revision" : "e987f792d95df7e924b247021d0c1997422f6743",
-        "version" : "0.4.0-beta.1"
+        "revision" : "9e709386da8978c816b34c6efffb102c6949df24",
+        "version" : "0.4.0-beta.2"
       }
     },
     {
