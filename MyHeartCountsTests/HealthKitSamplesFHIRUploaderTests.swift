@@ -33,10 +33,11 @@ struct HealthKitSamplesFHIRUploaderTests {
         unreadable: StagedUploadFiles = StagedUploadFiles(),
         failsToStage: Bool = false,
         now: @escaping @Sendable () -> Date = { .now },
-        makeBundle: @escaping HealthUploadBatch.MakeBundle = HealthUploadBatch.packBundle
+        makeBundle: @escaping HealthUploadBatch.MakeBundle = HealthUploadBatch.packBundle,
+        backpressure: HistoricalExportBackpressure? = nil
     ) -> HealthKitSamplesFHIRUploader {
         let harness = harness
-        return HealthKitSamplesFHIRUploader(healthKit: HealthKit(), now: now, makeBundle: makeBundle) { _ in
+        return HealthKitSamplesFHIRUploader(healthKit: HealthKit(), now: now, makeBundle: makeBundle, backpressure: backpressure) { _ in
             try harness.exporter()
         } stage: { file, _ in
             if failsToStage {
@@ -158,5 +159,45 @@ struct HealthKitSamplesFHIRUploaderTests {
                 fileExtension: "zstd"
             )
         ])
+    }
+
+    /// A batch the backpressure holds back is converted and staged only once the export may continue, and then in full.
+    @Test
+    func aHeldBackBatchIsStagedOnlyOnceTheExportMayContinue() async throws {
+        let files = StagedUploadFiles()
+        let stagedWhileWaiting = Recorded<Int>()
+        let pending = SequencedReadings(2 * HistoricalExportBackpressureTests.gigabyte, 2 * HistoricalExportBackpressureTests.gigabyte, 0)
+        let backpressure = HistoricalExportBackpressure(
+            pendingUploadSize: { pending.next() },
+            availableCapacity: { 100 * HistoricalExportBackpressureTests.gigabyte },
+            sleep: { _ in
+                stagedWhileWaiting.append(files.all.count)
+            }
+        )
+
+        try await bulkUploader(files: files, backpressure: backpressure).process((0..<3).map(ExchangeHarness.steps), of: .stepCount)
+
+        #expect(stagedWhileWaiting.all == [0, 0])
+        #expect(try files.records.count == 3)
+    }
+
+    /// Pausing the session while a batch is held back cancels the wait: the batch stages nothing, and the session keeps it.
+    @Test
+    func aBatchCancelledWhileHeldBackStagesNothing() async {
+        let files = StagedUploadFiles()
+        let backpressure = HistoricalExportBackpressure(
+            pendingUploadSize: { 2 * HistoricalExportBackpressureTests.gigabyte },
+            availableCapacity: { 100 * HistoricalExportBackpressureTests.gigabyte }
+        )
+        let uploader = bulkUploader(files: files, backpressure: backpressure)
+        let batch = Swift::Task {
+            try await uploader.process((0..<3).map(ExchangeHarness.steps), of: .stepCount)
+        }
+        batch.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            try await batch.value
+        }
+        #expect(files.all.isEmpty)
     }
 }
