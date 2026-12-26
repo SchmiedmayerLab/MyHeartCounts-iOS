@@ -148,15 +148,15 @@ final class ECGTaskCompletion: Module, EnvironmentAccessible {
     
     /// The enrollment's ECG tasks that are due today or earlier, and haven't been completed yet.
     private func openTasks() -> [Event] {
-        guard let enrollment = studyManager?.studyEnrollments.first else {
-            return []
-        }
-        let cal = Calendar.current
-        let start = cal.startOfDay(for: enrollment.enrollmentDate)
-        guard let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: .now)), start < end else {
-            return []
-        }
         do {
+            guard let enrollment = try studyManager?.studyEnrollments.first else {
+                return []
+            }
+            let cal = Calendar.current
+            let start = cal.startOfDay(for: enrollment.enrollmentDate)
+            guard let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: .now)), start < end else {
+                return []
+            }
             return try scheduler.queryEvents(for: start..<end).filter { event in
                 !event.isCompleted
                     && event.task.category == .customActiveTask(.ecg)

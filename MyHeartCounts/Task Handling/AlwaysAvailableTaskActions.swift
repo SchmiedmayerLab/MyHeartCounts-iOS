@@ -68,7 +68,7 @@ struct AlwaysAvailableTaskActions: DynamicProperty {
                     !events.contains { event in
                         switch event.task.studyScheduledTaskAction {
                         case .answerQuestionnaire(let component):
-                            guard let scheduledQuestionnaire = studyManager
+                            guard let scheduledQuestionnaire = try? studyManager
                                 .studyEnrollments
                                 .first?
                                 .studyBundle?
@@ -93,7 +93,7 @@ struct AlwaysAvailableTaskActions: DynamicProperty {
                     !events.contains { event in
                         switch event.task.studyScheduledTaskAction {
                         case .presentInformationalStudyComponent(let component):
-                            (studyManager.studyEnrollments.first?.studyBundle?.resolve(component.fileRef, in: studyManager.preferredLocale))
+                            (try? studyManager.studyEnrollments.first?.studyBundle?.resolve(component.fileRef, in: studyManager.preferredLocale))
                                 .flatMap { try? Data(contentsOf: $0) }
                                 .flatMap { String(data: $0, encoding: .utf8) }
                                 .flatMap { try? MarkdownDocument.Metadata(parsing: $0) }

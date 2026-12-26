@@ -153,7 +153,7 @@ struct TasksList: View {
         let effectiveTimeRange = Self.effectiveTimeRange(for: timeRange, cal: cal)
         switch mode {
         case let .upcoming(includeIndefinitePastTasks, showFallbackTasks):
-            if includeIndefinitePastTasks, let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
+            if includeIndefinitePastTasks, let dateOfEnrollment = try? studyManager.studyEnrollments.first?.enrollmentDate {
                 UpcomingEventsQueryWithMissedPastEvents(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
                     makeList(for: events, showFallbackTasks: showFallbackTasks)
                 }
@@ -163,7 +163,7 @@ struct TasksList: View {
                 }
             }
         case .missed:
-            if let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
+            if let dateOfEnrollment = try? studyManager.studyEnrollments.first?.enrollmentDate {
                 MissedEventsQuery(effectiveTimeRange, dateOfEnrollment: dateOfEnrollment) { events in
                     makeList(for: events, showFallbackTasks: false)
                 }

@@ -44,8 +44,8 @@ extension MyHeartCountsStandard {
     private static func enrolledQuestionnaire(
         for canonical: QuestionnaireCanonicalIdentity,
         in studyManager: StudyManager
-    ) -> ModelsR4.Questionnaire? {
-        for enrollment in studyManager.studyEnrollments {
+    ) throws -> ModelsR4.Questionnaire? {
+        for enrollment in try studyManager.studyEnrollments {
             guard let bundle = enrollment.studyBundle else {
                 continue
             }
@@ -168,11 +168,13 @@ extension MyHeartCountsStandard {
         // minted source-output identity. The record itself is discarded for now; the server
         // will own the exchange-side extraction.
         guard let canonical = response.questionnaireCanonicalIdentity,
-              let studyManager,
-              let questionnaire = await Self.enrolledQuestionnaire(for: canonical, in: studyManager) else {
+              let studyManager else {
             return
         }
         do {
+            guard let questionnaire = try await Self.enrolledQuestionnaire(for: canonical, in: studyManager) else {
+                return
+            }
             // The submission's captured account, never the current one: an account switch between
             // the Firestore write and here must refuse, not re-target this response.
             try submission.destination.validateCurrentAccount()

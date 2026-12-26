@@ -57,7 +57,7 @@ struct MyHeartCounts: App {
             prefs[.onboardingFlowComplete] = false
         }
         if prefs[.enrolledFirebaseConfig] != nil, prefs[.enrolledStudyVariant] == nil,
-           prefs[.onboardingFlowComplete] || !StudyManager().studyEnrollments.isEmpty {
+           prefs[.onboardingFlowComplete] || (try? StudyManager().studyEnrollments.isEmpty) == false {
             // Existing installations predate explicit study variants. Preserve their backend selection.
             prefs[.enrolledStudyVariant] = .stanford
         }

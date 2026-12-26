@@ -60,7 +60,7 @@ struct HomeTab: RootViewTab {
     }
     
     @ViewBuilder private var missedEventsSection: some View {
-        if let dateOfEnrollment = studyManager.studyEnrollments.first?.enrollmentDate {
+        if let dateOfEnrollment = try? studyManager.studyEnrollments.first?.enrollmentDate {
             MissedEventsSection(dateOfEnrollment: dateOfEnrollment)
         }
     }

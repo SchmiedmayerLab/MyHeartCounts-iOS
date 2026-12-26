@@ -39,7 +39,7 @@ struct StudyLinkTests {
     private let samples = (0..<3).map(ExchangeHarness.steps)
 
     init() throws {
-        enrollment = TestEnrollment()
+        enrollment = try TestEnrollment()
         holder.testing = .init(
             subject: try ExchangeHarness.subject,
             studyManager: enrollment.studyManager,
@@ -111,7 +111,7 @@ struct StudyLinkTests {
         let holder = holder
         return MyHeartCountsStandard.HealthObservationUploadDependencies(
             acceptsHealthKitDelivery: {
-                await studyManager.enrolledStudy != nil
+                try await MyHeartCountsStandard.shouldAcceptHealthKitDelivery(signedIn: true, studyManager: studyManager)
             },
             subject: {
                 try ExchangeHarness.subject
@@ -190,6 +190,44 @@ struct StudyLinkTests {
         try await enrollment.enroll()
         try await enrollment.leave()
         #expect(try await export(through: .liveRows).isEmpty)
+    }
+
+    /// A failed fetch of the enrollments doesn't mean that the participant left the study: a live delivery fails without staging
+    /// anything, so HealthKit delivers it again.
+    @Test
+    func aDeliveryWhileTheEnrollmentsCannotBeFetchedFails() async throws {
+        try await enrollment.enroll()
+        try await enrollment.breakStore()
+        let staging = await HealthUploadStaging.staging(over: holder)
+        let dependencies = dependencies(staging: staging, files: StagedUploadFiles())
+        await #expect(throws: (any Error).self) {
+            try await MyHeartCountsStandard.handleNewSamples(samples, through: dependencies)
+        }
+        await #expect(throws: (any Error).self) {
+            try await MyHeartCountsStandard.handleDeletedObjects(
+                try samples.map { try HKDeletedObject.make(uuid: $0.uuid) },
+                ofType: .stepCount,
+                deletedAfter: nil,
+                through: dependencies
+            )
+        }
+        #expect(try staging.drainStagedSamples().isEmpty)
+        #expect(try staging.fetchNextDrainChunk(of: HealthUploadStaging.PendingDeletionRecord.self, before: .distantFuture, limit: 1) == nil)
+    }
+
+    /// Nor may a value entered in MHC be lost then, as it comes only once: it is staged without its study.
+    @Test
+    func anEntryWhileTheEnrollmentsCannotBeFetchedIsStagedWithoutAStudy() async throws {
+        try await enrollment.enroll()
+        try await enrollment.breakStore()
+        let staging = await HealthUploadStaging.staging(over: holder)
+        try await MyHeartCountsStandard.uploadHealthObservations(
+            [UnsavedHealthKitSample(ExchangeHarness.steps(0))],
+            accountDataGeneration: LocalPreferencesStore.standard[.accountDataGeneration],
+            uploadStrategy: nil,
+            through: dependencies(staging: staging, files: StagedUploadFiles())
+        )
+        #expect(try staging.drainStagedSamples().values.flatMap(Self.linkedStudies) == [nil])
     }
 
     /// A batch that finds no enrollment although the gate let it through converts nothing and fails, so it is delivered again.

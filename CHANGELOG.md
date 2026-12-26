@@ -67,9 +67,12 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Stats tab: the Engagement tiles can now be tapped. They list the open and completed tasks, surveys or articles, or start an ECG or a walk / run test. Tiles for things not done yet say what to do instead of showing "0" or "—". All walk / run tests now count, not only the scheduled ones, and so do the surveys answered on the Heart Health dashboard. The counts now survive reinstalling the app.
 - ECG tasks are now completed automatically once an ECG is recorded, also without opening the task in the app, and when the ECG only reaches the phone later. Without a paired Apple Watch, the app hides ECG tasks, doesn't send their reminders and doesn't offer to take an ECG, until a Watch is paired. Participants who can't record an ECG for another reason can skip the task with "I Can't Record ECGs" in its menu. Skipped tasks don't count in the participation stats. "Mark as Complete" is only offered in debug mode.
 - ECGs whose symptoms the app isn't allowed to read now upload too, instead of being left out.
-- Health records that come with files now upload the record's own data as another file in the same archive, instead of inside the FHIR Bundle. All health records now state when they were downloaded.
+- Health records that come with files now upload the record's own data as another file in the same archive, instead of inside the FHIR Bundle. Health records now also state when they were downloaded, if that's known.
 - SensorKit PPG batches larger than 64 MB now upload as several recordings in the same archive.
 - Fixed some Health data uploading without its link to the study, when it was processed right after the app launched or right after joining the study.
+- Health data is now processed again later if the app can't read whether the participant is in the study.
+- SensorKit ECGs whose lead or recording frequency changes partway now upload as separate recordings.
+- Surveys: tapping anywhere in the row of a number question now selects its field, and the Submit button stays below the keyboard.
 
 
 ## 4.0.7 (2026-08-08)

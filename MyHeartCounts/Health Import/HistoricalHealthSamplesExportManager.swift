@@ -237,7 +237,7 @@ final class HistoricalHealthSamplesExportManager: Module, EnvironmentAccessible,
     
     
     private func getSession() async throws(CreateBulkExportSessionError) -> some BulkExportSession<HealthKitSamplesFHIRUploader> {
-        guard let study = studyManager?.studyEnrollments.first?.studyBundle?.studyDefinition else {
+        guard let study = try? studyManager?.studyEnrollments.first?.studyBundle?.studyDefinition else {
             throw .noStudy
         }
         let healthCollectionComponents = study.healthDataCollectionComponents.filter {

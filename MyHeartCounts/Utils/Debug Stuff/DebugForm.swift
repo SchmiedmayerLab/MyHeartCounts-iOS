@@ -152,12 +152,12 @@ private struct DebugFormImpl: View {
             ForEach(options, id: \.self) { option in
                 Button(option) {
                     let fileRef = StudyBundle.FileReference(category: .questionnaire, filename: option, fileExtension: "json")
-                    guard let fhirQuestionnaire = studyManager.studyEnrollments.first?
-                        .studyBundle?
-                        .questionnaire(for: fileRef) else {
-                        return
-                    }
                     do {
+                        guard let fhirQuestionnaire = try studyManager.studyEnrollments.first?
+                            .studyBundle?
+                            .questionnaire(for: fileRef) else {
+                            return
+                        }
                         let questionnaire = try GroveQuestionnaire.Questionnaire(fhirQuestionnaire, clock: .live(in: .current))
                         performTask(.answerQuestionnaire(questionnaire), context: nil)
                     } catch {
@@ -212,7 +212,7 @@ extension DebugForm {
                     refresh()
                 }
                 AsyncButton("Unenroll", state: $viewState) {
-                    guard let enrollment = studyManager.studyEnrollments.first else {
+                    guard let enrollment = try studyManager.studyEnrollments.first else {
                         return
                     }
                     try await studyManager.unenroll(from: enrollment)

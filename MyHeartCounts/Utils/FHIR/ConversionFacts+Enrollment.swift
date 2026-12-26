@@ -13,12 +13,16 @@ import ModelsR4
 
 
 extension StudyManager {
-    /// The study the participant is enrolled in right now, as every record states it; `nil` while they aren't enrolled.
+    /// The study the participant is enrolled in right now, as every record states it; `nil` while they aren't enrolled, or if the
+    /// enrollments can't be fetched.
     ///
     /// Read from ``studyEnrollments`` every time, which is also what decides whether health data is collected at all. So a
     /// record can't miss the study because a copy of the enrollment wasn't updated yet.
+    ///
+    /// A failed fetch doesn't throw: what HealthKit and SensorKit deliver again already fails without a study, and a value entered
+    /// in the app comes only once, so it is better kept without its study than lost.
     var enrolledStudy: ConversionFacts.Study? {
-        studyEnrollments.first.map { enrollment in
+        try? studyEnrollments.first.map { enrollment in
             ConversionFacts.Study(id: enrollment.studyId.uuidString, revision: enrollment.studyRevision)
         }
     }

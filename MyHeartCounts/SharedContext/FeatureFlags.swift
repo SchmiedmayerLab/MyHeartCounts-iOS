@@ -95,7 +95,7 @@ enum FeatureFlags {
         LaunchOptions.launchOptions[.enableHealthRecords]
     }
 
-    /// Disables ``DeferredConfigLoading/resetOnboardingIfNotEnrolled()``, bringing back the empty screen it fixes.
+    /// Disables ``DeferredConfigLoading/resetOnboarding()``, bringing back the empty screen it fixes.
     ///
     /// Exists so that the UI tests can reproduce that empty screen.
     static var disableOnboardingResetWithoutEnrollment: Bool {
