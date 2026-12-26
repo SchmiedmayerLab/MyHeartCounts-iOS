@@ -165,9 +165,15 @@ struct ArticleSheet: View {
         }
         .frame(height: 271)
         .background {
-            article.imageView
-                .frame(height: 271) // this shouldn't be necessary???!!!
+            // unlike the material above, a view used as a background stays within the safe area by default. without the `ignoresSafeArea`,
+            // the image would end before the edge of the sheet on devices with a horizontal safe area inset (e.g., the iPhone Duo).
+            // the image is only an overlay since it can be wider than the header, in which case it wouldn't get extended all the way.
+            Color.clear
+                .overlay {
+                    article.imageView
+                }
                 .clipped()
+                .ignoresSafeArea(edges: .horizontal)
         }
         // swiftlint:enable closure_body_length
     }

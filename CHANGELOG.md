@@ -73,6 +73,7 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - Health data is now processed again later if the app can't read whether the participant is in the study.
 - SensorKit ECGs whose lead or recording frequency changes partway now upload as separate recordings.
 - Surveys: tapping anywhere in the row of a number question now selects its field, and the Submit button stays below the keyboard.
+- iPhone Duo: the photo at the top of an article now reaches the edge of the screen, instead of leaving a white strip below the close button.
 
 
 ## 4.0.7 (2026-08-08)
