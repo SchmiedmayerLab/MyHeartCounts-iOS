@@ -86,7 +86,11 @@ struct InterruptedTimedWalkTestTests {
             let batch = firestore.batch()
             batch.setData(["status": "final"], forDocument: document)
 
-            MyHeartCountsStandard.enqueue(batch, logger: Logger(subsystem: "edu.stanford.MyHeartCounts.unitTests", category: "WalkTest"))
+            await MyHeartCountsStandard.enqueue(
+                batch,
+                writingTo: [document],
+                logger: Logger(subsystem: "edu.stanford.MyHeartCounts.unitTests", category: "WalkTest")
+            )
 
             let snapshot = try await document.getDocument(source: .cache)
             #expect(snapshot.data()?["status"] as? String == "final")

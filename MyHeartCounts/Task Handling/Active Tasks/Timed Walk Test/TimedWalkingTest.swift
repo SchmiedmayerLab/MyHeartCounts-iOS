@@ -238,7 +238,7 @@ extension TimedWalkingTest {
         }
         stopPhoneSensorDataCollection()
         if discardResult {
-            try? localStorage.delete(.inProgressTimedWalkTest)
+            deleteStoredCopy(of: session.inProgressResult)
         } else {
             try? vibrate()
         }
@@ -266,7 +266,14 @@ extension TimedWalkingTest {
                 break
             }
         }
-        try? localStorage.delete(.inProgressTimedWalkTest)
+        deleteStoredCopy(of: result)
+    }
+    
+    /// Deletes the stored copy of `test`, unless the participant has since started another test, which replaced it.
+    private func deleteStoredCopy(of test: TimedWalkingTestResult) {
+        if let storedTest = try? localStorage.load(.inProgressTimedWalkTest), storedTest.id == test.id {
+            try? localStorage.delete(.inProgressTimedWalkTest)
+        }
     }
 
     /// Stops an in-progress test.
@@ -379,7 +386,7 @@ extension TimedWalkingTest {
         }
         guard let interruptedTest = InterruptedTest(test, at: FeatureFlags.treatInterruptedWalkTestAsEnded ? test.endDate : .now) else {
             logger.notice("Discarding an interrupted test, since the pedometer no longer has its data")
-            discardInterruptedTest()
+            discardInterruptedTest(test)
             return nil
         }
         return interruptedTest
@@ -401,8 +408,16 @@ extension TimedWalkingTest {
         return result
     }
     
-    func discardInterruptedTest() {
-        try? localStorage.delete(.inProgressTimedWalkTest)
+    func discardInterruptedTest(_ test: TimedWalkingTestResult) {
+        deleteStoredCopy(of: test)
+    }
+    
+    /// Discards the test that is currently running, or that was interrupted.
+    ///
+    /// For when the participant signs out: their test mustn't end up in the account that signs in next.
+    func discardAnyTest() async throws {
+        _ = try? await stop(discardResult: true)
+        try localStorage.delete(.inProgressTimedWalkTest)
     }
 }
 

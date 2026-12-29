@@ -84,7 +84,7 @@ private struct TaskContinuationAnchor: ViewModifier {
                 }
                 // not `.destructive`, since SwiftUI would then add a "Cancel" button.
                 Button("No, Discard It") {
-                    timedWalkingTest.discardInterruptedTest()
+                    timedWalkingTest.discardInterruptedTest(test)
                 }
             } message: { test in
                 let testName = String(localized: test.test.displayTitle)
@@ -123,7 +123,7 @@ private struct TaskContinuationAnchor: ViewModifier {
             return
         }
         do {
-            try performTask.reportCompletion(of: .timedWalkTest(result.test), startedAt: result.startDate)
+            try performTask.reportCompletion(of: result)
         } catch {
             logger.error("Event completion failed: \(error)")
         }
