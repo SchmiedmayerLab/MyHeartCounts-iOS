@@ -74,6 +74,10 @@ Versions before 4.0.0 belong to the previous My Heart Counts app and aren't list
 - SensorKit ECGs whose lead or recording frequency changes partway now upload as separate recordings.
 - Surveys: tapping anywhere in the row of a number question now selects its field, and the Submit button stays below the keyboard.
 - iPhone Duo: the photo at the top of an article now reaches the edge of the screen, instead of leaving a white strip below the close button.
+- Walk and run tests: a test is no longer lost if the app gets closed during it. If the test is still running when the app is opened again, it continues for the time left. If it's already over, the app asks whether you finished it, and saves or discards the result. Its task is now marked as completed too.
+- Walk and run tests: a test that ends without an internet connection now completes right away, instead of staying at 0:00. Its result uploads later.
+- Walk and run tests: the Live Activity no longer disappears when the app is opened during a test.
+- Tasks: a walk test started from the menu of always available tasks now also completes a walk test task that was already overdue.
 
 
 ## 4.0.7 (2026-08-08)

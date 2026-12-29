@@ -363,6 +363,7 @@ extension MyHeartCountsStandard {
                     for: .new(sampleTypeTitle: sampleTypeIdentifier, count: chunk.count, uploadStrategy: uploadStrategy)
                 )
                 let firestoreBatch = Firestore.firestore().batch()
+                var documents: [FirebaseFirestore.DocumentReference] = []
                 for entry in chunk {
                     guard case .resource(let resource) = entry.content else {
                         throw HealthObservationUploadError.unsupportedStrategy
@@ -374,13 +375,40 @@ extension MyHeartCountsStandard {
                     )
                     dependencies.logger.notice("Uploading Health Resource to \(document.path)")
                     try firestoreBatch.setData(from: resource, forDocument: document)
+                    documents.append(document)
                 }
                 try Swift::Task.checkCancellation()
                 try destination.validateCurrentAccount()
-                try await firestoreBatch.commit()
-                await triggerDidUploadNotification()
+                await enqueue(firestoreBatch, writingTo: documents, logger: dependencies.logger, didUpload: triggerDidUploadNotification)
             }
         }
+    }
+    
+    /// Queues `batch` in Firestore's local cache, without waiting for the server's acknowledgement.
+    /// Awaiting it would prevent an offline participant from completing a walk test.
+    ///
+    /// Once this returns, the batch is in the cache, i.e. it's uploaded even if the app gets closed.
+    ///
+    /// - parameter documents: The documents the batch writes to.
+    /// - parameter didUpload: Called once the server has acknowledged the batch, if the app is still running then.
+    nonisolated static func enqueue(
+        _ batch: WriteBatch,
+        writingTo documents: [FirebaseFirestore.DocumentReference],
+        logger: Logger,
+        didUpload: @escaping @Sendable () async -> Void = {}
+    ) async {
+        batch.commit { error in
+            if let error {
+                logger.error("Uploading health observations failed: \(error)")
+            } else {
+                Swift::Task {
+                    await didUpload()
+                }
+            }
+        }
+        // `commit` returns before Firestore has written the batch into its cache. Firestore works through its operations one after the other,
+        // so once it answers this read, the batch has been written.
+        _ = try? await documents.last?.getDocument(source: .cache)
     }
 }
 

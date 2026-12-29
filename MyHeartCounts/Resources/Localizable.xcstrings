@@ -2733,6 +2733,16 @@
         }
       }
     },
+    "Did you finish your test?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Completó su prueba?"
+          }
+        }
+      }
+    },
     "Didn't attend school" : {
       "localizations" : {
         "en-GB" : {
@@ -6384,6 +6394,22 @@
         }
       }
     },
+    "My Heart Counts was closed during your %@ on %@. Please only save the result if you did the whole test." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "My Heart Counts was closed during your %1$@ on %2$@. Please only save the result if you did the whole test."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Heart Counts se cerró durante su %1$@ del %2$@. Guarde el resultado solo si hizo la prueba completa."
+          }
+        }
+      }
+    },
     "n/a" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6980,6 +7006,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay tareas próximas"
+          }
+        }
+      }
+    },
+    "No, Discard It" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, descartarlo"
           }
         }
       }
@@ -14629,6 +14665,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sí, hispano sudamericano"
+          }
+        }
+      }
+    },
+    "Yes, Save the Result" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí, guardar el resultado"
           }
         }
       }

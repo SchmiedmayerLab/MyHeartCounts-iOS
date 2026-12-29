@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
-// swiftlint:disable type_contents_order
+// swiftlint:disable type_contents_order file_length
 
 import ActivityKit
 import CoreHaptics
@@ -123,16 +123,6 @@ final class TimedWalkingTest: Module, EnvironmentAccessible, Sendable {
     private(set) var pedometerEvents: [PedometerEvent] = []
 
     func configure() {
-        if let inProgressTest = try? localStorage.load(.inProgressTimedWalkTest) {
-            try? localStorage.delete(.inProgressTimedWalkTest)
-            Task {
-                do {
-                    try await recover(inProgressTest)
-                } catch {
-                    logger.error("Failed to recover in-progress test: \(error)")
-                }
-            }
-        }
         lifecycle.onChange(of: \.scenePhase, initial: true) { _, scenePhase in
             switch scenePhase {
             case .active:
@@ -143,7 +133,7 @@ final class TimedWalkingTest: Module, EnvironmentAccessible, Sendable {
                         case .completed:
                             true
                         case .ongoing(startDate: _, let endDate):
-                            endDate >= .now
+                            endDate < .now
                         }
                     }) {
                         await activity.end(nil, dismissalPolicy: .immediate)
@@ -182,24 +172,28 @@ final class TimedWalkingTest: Module, EnvironmentAccessible, Sendable {
         guard await CMMotionManager.requestMotionDataAccess() else {
             throw .unableToStart(.missingSensorPermissions)
         }
-        do {
-            try await watchManager.startWorkoutOnWatch(for: inProgressTest.test)
-            logger.notice("Successfully launched watch app")
-        } catch {
-            // we still continue if the watch app failed to launch.
-            logger.notice("Failed to launch watch app: \(error)")
+        // the watch keeps running a recovered test's workout by itself.
+        if !isRecoveredTest {
+            do {
+                try await watchManager.startWorkoutOnWatch(for: inProgressTest.test)
+                logger.notice("Successfully launched watch app")
+            } catch {
+                // we still continue if the watch app failed to launch.
+                logger.notice("Failed to launch watch app: \(error)")
+            }
         }
         let startInstant = ContinuousClock.Instant.now
+        #if targetEnvironment(simulator)
+        // Enable a simple testing of the UI on the simulator.
+        let remainingDuration = Duration.seconds(10)
+        #else
+        let remainingDuration = isRecoveredTest ? inProgressTest.remainingDuration(at: .now) : inProgressTest.test.duration
+        #endif
         let session = ActiveSession(inProgressResult: inProgressTest, isRecoveredTest: isRecoveredTest)
         state = .testActive(session)
         startPhoneSensorDataCollection(for: session)
         let sessionTask = Task {
-            #if targetEnvironment(simulator)
-            // Enable a simple testing of the UI on the simulator.
-            try await Task.sleep(until: startInstant.advanced(by: Duration.seconds(10)))
-            #else
-            try await Task.sleep(until: startInstant.advanced(by: inProgressTest.test.duration))
-            #endif
+            try await Task.sleep(until: startInstant.advanced(by: remainingDuration))
             session.completeSessionTask = nil
             return try await stop()
         }
@@ -214,18 +208,6 @@ final class TimedWalkingTest: Module, EnvironmentAccessible, Sendable {
             return result
         case .failure(let error):
             throw error is CancellationError ? .cancelled : .other(error)
-        }
-    }
-
-    private func recover(_ inProgressTest: TimedWalkingTestResult) async throws {
-        let isStillOngoing = inProgressTest.endDate > .now
-        if isStillOngoing {
-            // the test is still ongoing, so we need to
-            _ = try await start(inProgressTest: inProgressTest, isRecoveredTest: true)
-        } else {
-            // the test has already ended, but wasn't finalized at the time
-            // (ie, the app was terminated while the test was still running)
-            _ = try await stop(inProgressTest: inProgressTest, isRecoveredTest: true)
         }
     }
 
@@ -250,36 +232,48 @@ final class TimedWalkingTest: Module, EnvironmentAccessible, Sendable {
 
 extension TimedWalkingTest {
     private func finalize(_ session: ActiveSession, discardResult: Bool) async throws -> TimedWalkingTestResult? {
-        try? localStorage.delete(.inProgressTimedWalkTest)
         defer {
             state = .idle
             session.finalizationTask = nil
         }
-        var result = session.inProgressResult
         stopPhoneSensorDataCollection()
-        if !discardResult {
+        if discardResult {
+            deleteStoredCopy(of: session.inProgressResult)
+        } else {
             try? vibrate()
         }
-        result = try await stop(inProgressTest: result, isRecoveredTest: false)
-        if !discardResult {
-            if let achievements {
-                switch result.test {
-                case .sixMinuteWalkTest:
-                    achievements.record(.complete6MinWalkTest, timestamp: result.endDate)
-                case .twelveMinuteRunTest:
-                    achievements.record(.complete12MinRunTest, timestamp: result.endDate)
-                default:
-                    break
-                }
-            }
-            do {
-                try await standard.uploadHealthObservation(result)
-            } catch {
-                logger.error("Uploading TimedWalkTest failed: \(error)")
-            }
-            return result
+        let result = try await stop(inProgressTest: session.inProgressResult, isRecoveredTest: false)
+        guard !discardResult else {
+            return nil
         }
-        return nil
+        try await submit(result)
+        return result
+    }
+    
+    /// Uploads a completed test, and records its achievement.
+    ///
+    /// The stored copy is only deleted at the end: if anything before fails, or the app is closed, the test is picked up again
+    /// by the next launch. Submitting the same test twice has no effect, since the upload always goes to the same document.
+    private func submit(_ result: TimedWalkingTestResult) async throws {
+        try await standard.uploadHealthObservation(result)
+        if let achievements {
+            switch result.test {
+            case .sixMinuteWalkTest:
+                achievements.record(.complete6MinWalkTest, timestamp: result.endDate)
+            case .twelveMinuteRunTest:
+                achievements.record(.complete12MinRunTest, timestamp: result.endDate)
+            default:
+                break
+            }
+        }
+        deleteStoredCopy(of: result)
+    }
+    
+    /// Deletes the stored copy of `test`, unless the participant has since started another test, which replaced it.
+    private func deleteStoredCopy(of test: TimedWalkingTestResult) {
+        if let storedTest = try? localStorage.load(.inProgressTimedWalkTest), storedTest.id == test.id {
+            try? localStorage.delete(.inProgressTimedWalkTest)
+        }
     }
 
     /// Stops an in-progress test.
@@ -360,6 +354,80 @@ extension TimedWalkingTest {
             try? await engine.start()
             try? player.start(atTime: 0)
         }
+    }
+}
+
+// MARK: Recovery
+
+extension TimedWalkingTest {
+    /// A test during which the app was closed.
+    enum InterruptedTest: Hashable, Sendable {
+        /// The test is still running.
+        case ongoing(TimedWalkingTestResult)
+        /// The test's time is up. Only the participant knows whether they finished it: quitting the app is also the only way to abort a test.
+        case ended(TimedWalkingTestResult)
+        
+        /// Fails if the test is so old that the pedometer no longer has its data: `CMPedometer` only keeps the past 7 days.
+        nonisolated init?(_ test: TimedWalkingTestResult, at date: Date) {
+            guard test.startDate > date.addingTimeInterval(-7 * TimeConstants.day) else {
+                return nil
+            }
+            self = test.endDate > date ? .ongoing(test) : .ended(test)
+        }
+    }
+    
+    /// The test during which the app was closed, if there is one that can still be completed.
+    func interruptedTest() -> InterruptedTest? {
+        // while the cleanup is pending, the stored test might belong to an account that has since been signed out.
+        guard state == .idle,
+              !LocalPreferencesStore.standard[.pendingAccountDataCleanupRequired],
+              let test = try? localStorage.load(.inProgressTimedWalkTest) else {
+            return nil
+        }
+        guard let interruptedTest = InterruptedTest(test, at: FeatureFlags.treatInterruptedWalkTestAsEnded ? test.endDate : .now) else {
+            logger.notice("Discarding an interrupted test, since the pedometer no longer has its data")
+            discardInterruptedTest(test)
+            return nil
+        }
+        return interruptedTest
+    }
+    
+    /// Continues a test that is ``InterruptedTest/ongoing(_:)``, and waits until it's over.
+    ///
+    /// - Important: The participant needs to be signed in, since this uploads the result.
+    func resume(_ test: TimedWalkingTestResult) async throws(TestError) -> TimedWalkingTestResult? {
+        try await start(inProgressTest: test, isRecoveredTest: true)
+    }
+    
+    /// Completes a test that has ``InterruptedTest/ended(_:)``, once the participant confirmed that they finished it.
+    ///
+    /// - Important: The participant needs to be signed in, since this uploads the result.
+    func completeInterruptedTest(_ test: TimedWalkingTestResult) async throws -> TimedWalkingTestResult {
+        let accountDataGeneration = LocalPreferencesStore.standard[.accountDataGeneration]
+        let result = try await stop(inProgressTest: test, isRecoveredTest: true)
+        // the participant might have been signed out in the meantime.
+        try FHIRExchangeDestination.validateWrites(for: accountDataGeneration)
+        try await submit(result)
+        return result
+    }
+    
+    func discardInterruptedTest(_ test: TimedWalkingTestResult) {
+        deleteStoredCopy(of: test)
+    }
+    
+    /// Discards the test that is currently running, or that was interrupted.
+    ///
+    /// For when the participant signs out: their test mustn't end up in the account that signs in next.
+    func discardAnyTest() async throws {
+        _ = try? await stop(discardResult: true)
+        try localStorage.delete(.inProgressTimedWalkTest)
+    }
+}
+
+extension TimedWalkingTestResult {
+    /// How long the test still runs.
+    func remainingDuration(at date: Date) -> Duration {
+        .seconds(max(0, endDate.timeIntervalSince(date)))
     }
 }
 

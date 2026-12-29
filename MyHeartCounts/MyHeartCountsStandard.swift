@@ -53,6 +53,7 @@ actor MyHeartCountsStandard: Standard, EnvironmentAccessible, AccountNotifyConst
     @Dependency(AchievementsManager.self) var achievementsManager: AchievementsManager?
     @Dependency(ECGTaskCompletion.self) var ecgTaskCompletion: ECGTaskCompletion?
     @Dependency(HealthKitStatsCalculator.self) private var healthKitStatsCalc: HealthKitStatsCalculator?
+    @Dependency(TimedWalkingTest.self) private var timedWalkingTest
     @Dependency(StatsStore.self) private var statsStore: StatsStore?
     @Application(\.registerRemoteNotifications) private var registerRemoteNotifications
     // swiftlint:disable attributes
@@ -389,6 +390,9 @@ extension MyHeartCountsStandard {
                 },
                 AccountDataCleanupStep("clinical record permission tracking") {
                     await self.clinicalRecordPermissions.resetTracking()
+                },
+                AccountDataCleanupStep("timed walk test") {
+                    try await self.timedWalkingTest.discardAnyTest()
                 }
             ],
             preferences: .standard,
