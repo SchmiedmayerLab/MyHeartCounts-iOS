@@ -403,7 +403,10 @@ extension TimedWalkingTest {
     ///
     /// - Important: The participant needs to be signed in, since this uploads the result.
     func completeInterruptedTest(_ test: TimedWalkingTestResult) async throws -> TimedWalkingTestResult {
+        let accountDataGeneration = LocalPreferencesStore.standard[.accountDataGeneration]
         let result = try await stop(inProgressTest: test, isRecoveredTest: true)
+        // the participant might have been signed out in the meantime.
+        try FHIRExchangeDestination.validateWrites(for: accountDataGeneration)
         try await submit(result)
         return result
     }
