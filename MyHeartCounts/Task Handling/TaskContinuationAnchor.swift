@@ -82,7 +82,8 @@ private struct TaskContinuationAnchor: ViewModifier {
                         }
                     }
                 }
-                Button("No, Discard It", role: .destructive) {
+                // not `.destructive`, since SwiftUI would then add a "Cancel" button.
+                Button("No, Discard It") {
                     timedWalkingTest.discardInterruptedTest()
                 }
             } message: { test in

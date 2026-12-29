@@ -157,6 +157,7 @@ final class TimedWalkTestTests: MHCTestCase, @unchecked Sendable {
         try startSixMinuteWalkTestAndRelaunch(treatTestAsEnded: true)
         let alert = app.alerts["Did you finish your test?"]
         XCTAssert(alert.waitForExistence(timeout: 10))
+        XCTAssertEqual(alert.buttons.count, 2)
         alert.buttons["No, Discard It"].tap()
         XCTAssert(alert.waitForNonExistence(timeout: 2))
         assertSixMinuteWalkTestTask(isCompleted: false)
