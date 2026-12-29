@@ -377,8 +377,27 @@ extension MyHeartCountsStandard {
                 }
                 try Swift::Task.checkCancellation()
                 try destination.validateCurrentAccount()
-                try await firestoreBatch.commit()
-                await triggerDidUploadNotification()
+                enqueue(firestoreBatch, logger: dependencies.logger, didUpload: triggerDidUploadNotification)
+            }
+        }
+    }
+    
+    /// Queues `batch` in Firestore's local cache, without waiting for the server's acknowledgement.
+    /// Awaiting it would prevent an offline participant from completing a walk test.
+    ///
+    /// - parameter didUpload: Called once the server has acknowledged the batch, if the app is still running then.
+    nonisolated static func enqueue(
+        _ batch: WriteBatch,
+        logger: Logger,
+        didUpload: @escaping @Sendable () async -> Void = {}
+    ) {
+        batch.commit { error in
+            if let error {
+                logger.error("Uploading health observations failed: \(error)")
+            } else {
+                Swift::Task {
+                    await didUpload()
+                }
             }
         }
     }

@@ -389,6 +389,9 @@ extension MyHeartCountsStandard {
                 },
                 AccountDataCleanupStep("clinical record permission tracking") {
                     await self.clinicalRecordPermissions.resetTracking()
+                },
+                AccountDataCleanupStep("interrupted timed walk test") {
+                    try self.localStorage.delete(.inProgressTimedWalkTest)
                 }
             ],
             preferences: .standard,

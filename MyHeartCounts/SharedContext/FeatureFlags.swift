@@ -106,6 +106,11 @@ enum FeatureFlags {
     static var simulateNoPairedAppleWatch: Bool {
         LaunchOptions.launchOptions[.simulateNoPairedAppleWatch]
     }
+    
+    /// Treats a walk/run test the app was closed during as over, so that the UI tests don't have to wait until it is.
+    static var treatInterruptedWalkTestAsEnded: Bool {
+        LaunchOptions.launchOptions[.treatInterruptedWalkTestAsEnded]
+    }
 }
 
 
@@ -126,4 +131,5 @@ extension LaunchOptions {
     /// Stages every file upload as usual, but never performs any of them; for measuring how much a workload stages.
     static let disableFileUploads = LaunchOption<Bool>("--disableFileUploads", default: false)
     static let simulateNoPairedAppleWatch = LaunchOption<Bool>("--simulateNoPairedAppleWatch", default: false)
+    static let treatInterruptedWalkTestAsEnded = LaunchOption<Bool>("--treatInterruptedWalkTestAsEnded", default: false)
 }

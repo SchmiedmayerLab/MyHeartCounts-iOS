@@ -119,10 +119,57 @@ final class TimedWalkTestTests: MHCTestCase, @unchecked Sendable {
     }
     
     
+    /// The app is closed during a test, and opened again while the test is still running.
     func testRecoverTimedWalkTest() throws {
         try launchAppAndEnrollIntoStudy()
+        try startSixMinuteWalkTestAndRelaunch(treatTestAsEnded: false)
+        let inProgressLabel = app.staticTexts["Your 6-Minute Walk Test is in progress."]
+        XCTAssert(inProgressLabel.waitForExistence(timeout: 5))
+        XCTAssert(inProgressLabel.waitForNonExistence(timeout: 20))
+        assertSixMinuteWalkTestTask(isCompleted: true)
+        assertNumberOfSixMinuteWalkTestResults(1)
+    }
+    
+    
+    /// The app is closed during a test, and only opened again once the test is over. The participant did finish the test.
+    func testSaveTimedWalkTestThatEndedWhileAppWasClosed() throws {
+        try launchAppAndEnrollIntoStudy()
+        try startSixMinuteWalkTestAndRelaunch(treatTestAsEnded: true)
+        let alert = app.alerts["Did you finish your test?"]
+        XCTAssert(alert.waitForExistence(timeout: 10))
+        // closing the app again without answering doesn't lose the test
+        try relaunch(treatTestAsEnded: true)
+        XCTAssert(alert.waitForExistence(timeout: 10))
+        alert.buttons["Yes, Save the Result"].tap()
+        XCTAssert(alert.waitForNonExistence(timeout: 2))
+        assertSixMinuteWalkTestTask(isCompleted: true)
+        assertNumberOfSixMinuteWalkTestResults(1)
+        // the test has been dealt with
+        try relaunch(treatTestAsEnded: true)
+        XCTAssertFalse(alert.waitForExistence(timeout: 5))
+        assertNumberOfSixMinuteWalkTestResults(1)
+    }
+    
+    
+    /// The app is closed during a test, and only opened again once the test is over. The participant gave up on the test.
+    func testDiscardTimedWalkTestThatEndedWhileAppWasClosed() throws {
+        try launchAppAndEnrollIntoStudy()
+        try startSixMinuteWalkTestAndRelaunch(treatTestAsEnded: true)
+        let alert = app.alerts["Did you finish your test?"]
+        XCTAssert(alert.waitForExistence(timeout: 10))
+        alert.buttons["No, Discard It"].tap()
+        XCTAssert(alert.waitForNonExistence(timeout: 2))
+        assertSixMinuteWalkTestTask(isCompleted: false)
+        assertNumberOfSixMinuteWalkTestResults(0)
+        try relaunch(treatTestAsEnded: true)
+        XCTAssertFalse(alert.waitForExistence(timeout: 5))
+    }
+}
+
+
+extension TimedWalkTestTests {
+    private func startSixMinuteWalkTestAndRelaunch(treatTestAsEnded: Bool) throws {
         goToTab(.upcoming)
-        
         app.navigationBars["Tasks"].buttons["Perform Always Available Task"].tap()
         XCTAssert(app.buttons["Six-Minute Walk Test"].waitForExistence(timeout: 2))
         app.buttons["Six-Minute Walk Test"].tap()
@@ -131,11 +178,40 @@ final class TimedWalkTestTests: MHCTestCase, @unchecked Sendable {
         handleMotionAndFitnessAccessPrompt(timeout: .seconds(2))
         XCTAssert(app.staticTexts["Your 6-Minute Walk Test is in progress."].waitForExistence(timeout: 5))
         app.terminate()
+        try relaunch(treatTestAsEnded: treatTestAsEnded)
+    }
+    
+    private func relaunch(treatTestAsEnded: Bool) throws {
         try launchAppAndEnrollIntoStudy(
             testEnvironmentConfig: .init(resetExistingData: false, loginAndEnroll: .skip),
-            skipGoingToHomeTab: true
+            skipGoingToHomeTab: true,
+            extraLaunchArgs: [treatTestAsEnded ? "--treatInterruptedWalkTestAsEnded" : nil]
         )
-        XCTAssert(app.staticTexts["Your 6-Minute Walk Test is in progress."].waitForExistence(timeout: 5))
+    }
+    
+    private func assertSixMinuteWalkTestTask(isCompleted: Bool) {
+        goToTab(.upcoming)
+        let completionMessage = app.collectionViews.staticTexts["Six-Minute Walk Test, Completed"]
+        let takeTestButton = app.collectionViews.buttons["Take Test: Six-Minute Walk Test"]
+        for _ in 0..<10 where !completionMessage.exists && !takeTestButton.waitForExistence(timeout: 1) {
+            app.swipeUp()
+        }
+        XCTAssertEqual(completionMessage.exists, isCompleted)
+        XCTAssertEqual(takeTestButton.exists, !isCompleted)
+    }
+    
+    private func assertNumberOfSixMinuteWalkTestResults(_ expected: Int) {
+        goToTab(.stats)
+        let tile = app.buttons["MHC:EngagementTile:TimedWalkTests"]
+        XCTAssert(tile.waitForExistence(timeout: 5))
+        tile.tap()
+        let results = app.buttons.matching(NSPredicate(format: "label LIKE 'Six-Minute Walk Test, *'"))
+        if expected > 0 {
+            XCTAssert(results.firstMatch.waitForExistence(timeout: 5))
+        } else {
+            XCTAssertFalse(results.firstMatch.waitForExistence(timeout: 3))
+        }
+        XCTAssertEqual(results.count, expected)
     }
 }
 

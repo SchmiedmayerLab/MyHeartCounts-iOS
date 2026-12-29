@@ -70,6 +70,8 @@ struct PerformTask: DynamicProperty {
     private var currentlyActiveTask
     @Environment(Scheduler.self)
     private var scheduler
+    @Environment(StudyManager.self)
+    private var studyManager: StudyManager?
     
     var wrappedValue: Self {
         self
@@ -135,14 +137,7 @@ struct PerformTask: DynamicProperty {
                 event.task.category == .customActiveTask(.ecg) && startDate.map { event.task.effectiveFrom < $0 } ?? true
             }
         case .timedWalkTest(let test):
-            candidateEvents.first { event in
-                switch event.task.studyScheduledTaskAction {
-                case .promptTimedWalkingTest(let component):
-                    component.test == test
-                default:
-                    false
-                }
-            }
+            try openEvent(for: test, startedAt: startDate ?? .now)
         case .article, .answerQuestionnaire:
             // we always ignore article actions in here, bc they are only triggered directly in response to
             // the user performing an event, in which case we don't end up in here.
@@ -152,6 +147,48 @@ struct PerformTask: DynamicProperty {
             return
         }
         try event.complete()
+    }
+    
+    /// The scheduled event that a timed walk/run test completes.
+    private func openEvent(for test: TimedWalkingTestConfiguration, startedAt startDate: Date) throws -> Event? {
+        guard let enrollment = try studyManager?.studyEnrollments.first else {
+            return nil
+        }
+        return try scheduler.queryEvents(for: CompletedEventsQuery.timeRange(for: enrollment)).first { event in
+            guard !event.isCompleted,
+                  case .promptTimedWalkingTest(let component) = event.task.studyScheduledTaskAction,
+                  component.test == test else {
+                return false
+            }
+            return Self.timedWalkTest(
+                startedAt: startDate,
+                completesTaskDueAt: event.occurrence.start,
+                isRepeating: event.occurrence.schedule.recurrence != nil,
+                calendar: cal
+            )
+        }
+    }
+}
+
+
+extension PerformTask {
+    /// Whether a timed walk/run test completes a task: it does if the task was due in the two weeks after the test, or on the day of the test.
+    ///
+    /// A task that doesn't repeat stays open until it's completed, so it also counts if it was already overdue.
+    ///
+    /// This depends on when the test was started, rather than on the current date: if the app was closed during the test, it might only be
+    /// completed on a later day.
+    nonisolated static func timedWalkTest(
+        startedAt startDate: Date,
+        completesTaskDueAt dueDate: Date,
+        isRepeating: Bool,
+        calendar: Calendar
+    ) -> Bool {
+        let testDay = calendar.startOfDay(for: startDate)
+        guard let end = calendar.date(byAdding: .weekOfYear, value: 2, to: testDay) else {
+            return false
+        }
+        return dueDate < end && (dueDate >= testDay || !isRepeating)
     }
 }
 
